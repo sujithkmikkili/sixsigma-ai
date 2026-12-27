@@ -1,0 +1,2054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SixSigma.ai — Interactive DMAIC & AI Co-Pilot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for 100% Client-Side CSV & Excel Parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: #eef2ff;
+      --accent-border: #c7d2fe;
+      --accent-text: #3730a3;
+      --accent-ring: rgba(79, 70, 229, 0.22);
+      --hero-grad: linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #2563eb 100%);
+    }
+    body[data-mode="personal"] {
+      --accent: #059669;
+      --accent-hover: #047857;
+      --accent-soft: #ecfdf5;
+      --accent-border: #a7f3d0;
+      --accent-text: #065f46;
+      --accent-ring: rgba(5, 150, 105, 0.22);
+      --hero-grad: linear-gradient(135deg, #064e3b 0%, #059669 55%, #0d9488 100%);
+    }
+    .bg-accent { background-color: var(--accent); }
+    .bg-accent:hover { background-color: var(--accent-hover); }
+    .bg-accent-soft { background-color: var(--accent-soft); }
+    .border-accent { border-color: var(--accent); }
+    .border-accent-soft { border-color: var(--accent-border); }
+    .text-accent { color: var(--accent); }
+    .text-accent-dark { color: var(--accent-text); }
+    .hero-grad { background: var(--hero-grad); }
+    .focus-accent:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-ring);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area { position: absolute; left: 0; top: 0; width: 100%; background: #fff !important; padding: 16px; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body data-mode="work" class="bg-slate-50 text-slate-800 font-sans min-h-screen pb-20 md:pb-8">
+
+  <!-- COMPACT STICKY HEADER -->
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-40 no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl hero-grad flex items-center justify-center text-white font-extrabold text-sm shadow-sm shrink-0">6σ</div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-none">
+            SixSigma<span class="text-accent">.ai</span>
+          </h1>
+          <p class="text-[11px] font-medium text-slate-500 truncate">Interactive DMAIC &amp; AI Co-Pilot</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation Tabs -->
+      <nav id="desktop-nav" class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200"></nav>
+
+      <!-- Right Controls: Mode Toggle + Tour -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+          <button id="btn-mode-work" onclick="switchMode('work')" class="px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition">Work / Ops</button>
+          <button id="btn-mode-personal" onclick="switchMode('personal')" class="px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition">Personal</button>
+        </div>
+        <button onclick="openTourModal()" title="Guided Tour" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">
+          <span>✨ Tour</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT AREA -->
+  <main id="app-main" class="max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-4 no-print"></main>
+
+  <!-- FIXED MOBILE BOTTOM NAVIGATION -->
+  <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 z-40 px-2 py-1.5 flex items-center justify-around no-print"></nav>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-20 md:bottom-6 right-4 z-50 hidden bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <!-- MODAL: NEW PROJECT -->
+  <div id="modal-new-project" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-slate-900">Create New Project</h3>
+        <button onclick="closeModal('modal-new-project')" class="text-slate-400 hover:text-slate-700 p-1">✕</button>
+      </div>
+      <form onsubmit="handleCreateProject(event)" class="p-5 space-y-3.5">
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
+            <input type="radio" name="np-mode" value="work" class="accent-indigo-600" checked />
+            <div><div class="text-xs font-bold">Work / Ops</div><div class="text-[10px] text-slate-500">DMAIC &amp; Stats</div></div>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
+            <input type="radio" name="np-mode" value="personal" class="accent-emerald-600" />
+            <div><div class="text-xs font-bold">Personal</div><div class="text-[10px] text-slate-500">Habits &amp; Life</div></div>
+          </label>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Project Title *</label>
+          <input id="np-title" required type="text" placeholder="e.g., Claims Cycle Time or Morning Walk" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus-accent" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Status</label>
+            <select id="np-status" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus-accent">
+              <option value="Active">Active</option>
+              <option value="Draft">Draft</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tags</label>
+            <input id="np-tags" type="text" placeholder="ops, sla, q1" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus-accent" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">What do you want to fix?</label>
+          <textarea id="np-problem" rows="2" placeholder="Describe the problem or habit..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus-accent"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeModal('modal-new-project')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-accent rounded-xl shadow-sm">Create &amp; Open</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EXECUTIVE SUMMARY / PRINT -->
+  <div id="modal-summary" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between no-print">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Executive Summary &amp; Export</h3>
+          <p class="text-[11px] text-slate-500">Copy to LinkedIn / Notion or Print as PDF</p>
+        </div>
+        <button onclick="closeModal('modal-summary')" class="text-slate-400 hover:text-slate-700 p-1">✕</button>
+      </div>
+      <div id="print-area" class="p-5 overflow-y-auto flex-1 bg-slate-50"></div>
+      <div class="px-5 py-3.5 border-t border-slate-100 flex items-center justify-end gap-2 bg-white no-print">
+        <button onclick="copySummaryText()" class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700">Copy Text</button>
+        <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-bold shadow-sm">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GUIDED TOUR -->
+  <div id="modal-tour" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
+      <div class="hero-grad px-5 py-4 text-white flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full">Guided Tour</span>
+          <h3 class="text-base font-extrabold mt-1">Welcome to SixSigma.ai</h3>
+        </div>
+        <button onclick="closeModal('modal-tour')" class="text-white/80 hover:text-white p-1">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs text-slate-600 leading-relaxed">
+        <p><strong>1. End-to-End DMAIC Workspace:</strong> Explore the pre-loaded <em>Invoice Processing Turnaround Time</em> walkthrough—complete with SIPOC, Capability, Pareto, Fishbone, FMEA, and an I-MR Control Chart flagging an out-of-control spike at Point #14 (<code>44 hrs</code>).</p>
+        <p><strong>2. SigmaStat Lab + 1-Click CSV/Excel Upload:</strong> Drop any <code>.csv</code> or <code>.xlsx</code> file (100% private in your browser) to instantly generate Histograms, Box Plots, Cp/Cpk, I-MR, Xbar-R, p/u-Charts, Linear Regression, Gage R&amp;R, t-Tests, and ANOVA.</p>
+        <p><strong>3. 61-Tool Master Study Guide:</strong> Study every Lean Six Sigma tool with formulas, flowchart symbols, AI Co-Pilot tips, and a Core 15 filter.</p>
+        <p><strong>4. Personal Mode:</strong> Toggle to <em>Personal</em> in the header for a clean, jargon-free everyday habit &amp; routine tracker.</p>
+        <div class="pt-2 flex justify-end">
+          <button onclick="closeModal('modal-tour')" class="px-5 py-2 rounded-xl bg-accent text-white font-bold shadow-sm">Let's Go</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRM ACTION -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-3.5">
+      <h3 id="confirm-title" class="text-sm font-extrabold text-slate-900">Confirm</h3>
+      <p id="confirm-msg" class="text-xs text-slate-600"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('modal-confirm')" class="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+        <button id="confirm-yes" class="px-3.5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. CONSTANTS, SEED DATA & 61-TOOL MASTER STUDY GUIDE
+       ========================================================================= */
+    const STORAGE_KEY = 'sixsigma_ai_v3_state';
+    const PHASES = ['Define', 'Measure', 'Analyze', 'Improve', 'Control'];
+
+    // SPC Constants for Xbar-R Charts (n = 2 to 10)
+    const SPC_CONST = {
+      2:  { A2: 1.880, D3: 0,     D4: 3.267, d2: 1.128 },
+      3:  { A2: 1.023, D3: 0,     D4: 2.574, d2: 1.693 },
+      4:  { A2: 0.729, D3: 0,     D4: 2.282, d2: 2.059 },
+      5:  { A2: 0.577, D3: 0,     D4: 2.114, d2: 2.326 },
+      6:  { A2: 0.483, D3: 0,     D4: 2.004, d2: 2.534 },
+      7:  { A2: 0.419, D3: 0.076, D4: 1.924, d2: 2.704 },
+      8:  { A2: 0.373, D3: 0.136, D4: 1.864, d2: 2.847 },
+      9:  { A2: 0.337, D3: 0.184, D4: 1.816, d2: 2.970 },
+      10: { A2: 0.308, D3: 0.223, D4: 1.777, d2: 3.078 }
+    };
+
+    function getSeedProjects() {
+      return [
+        {
+          id: 'work-walkthrough',
+          mode: 'work',
+          title: 'Invoice Processing Turnaround Time',
+          status: 'Active',
+          tags: ['walkthrough', 'finance-ops', 'sla'],
+          currentPhase: 4,
+          define: {
+            problem: 'Vendor invoice turnaround averages 24.4 hrs with frequent SLA breaches above 36 hrs (including a 44 hr spike), delaying early-payment discounts.',
+            goal: 'Reduce mean turnaround below 20 hrs, achieve Cpk >= 1.33 against USL 36 hrs, and eliminate out-of-control spikes.',
+            scope: 'AP Invoice Intake to ERP Posting (synthetic walkthrough dataset).',
+            stakeholders: 'AP Manager, Procurement Lead, ERP Admin',
+            sipoc: {
+              s: 'Vendors, Procurement Portal',
+              i: 'PDF Invoices, PO Numbers',
+              p: '1. Intake -> 2. 3-Way Match -> 3. Approval -> 4. ERP Post',
+              o: 'Approved Payment Batch',
+              c: 'Treasury, Vendors'
+            }
+          },
+          measure: {
+            metricName: 'Turnaround Time (Hours)',
+            lsl: 8,
+            usl: 36,
+            units: 500,
+            opps: 3,
+            defects: 42,
+            dataStr: '21, 23, 20, 24, 22, 25, 21, 23, 26, 22, 24, 23, 25, 44, 22, 21, 24, 23, 22, 24'
+          },
+          analyze: {
+            pareto: [
+              { name: 'Missing PO Number', count: 48 },
+              { name: 'Price Mismatch', count: 29 },
+              { name: 'Approver Out-of-Office', count: 16 },
+              { name: 'Duplicate PDF', count: 9 },
+              { name: 'Tax Code Error', count: 5 }
+            ],
+            fishbone: {
+              People: 'Backup approvers not assigned during leave',
+              Process: 'Manual email follow-up for missing POs',
+              Technology: 'No mandatory PO validation on portal upload',
+              Materials: 'Non-standard vendor PDF layouts',
+              Measurement: 'SLA clock starts late on manual inbox',
+              Environment: 'Month-end volume surge (+40%)'
+            },
+            whys: [
+              'Invoices stall for 18+ hours in exception queue.',
+              'Vendors submit invoices without a valid PO number.',
+              'Supplier portal allows blank PO field on upload.'
+            ]
+          },
+          improve: {
+            fmea: [
+              { id: 'f1', mode: 'Blank PO submitted', effect: 'Manual hold (+20 hrs)', sev: 8, occ: 7, det: 4 },
+              { id: 'f2', mode: 'Approver on leave', effect: 'SLA breach', sev: 7, occ: 5, det: 6 },
+              { id: 'f3', mode: 'OCR misreads total', effect: 'Rework loop', sev: 6, occ: 4, det: 5 }
+            ],
+            actions: [
+              { id: 'a1', text: 'Enable mandatory PO validation rule on vendor portal (Poka-Yoke)', owner: 'ERP Admin', due: 'Week 2', done: true },
+              { id: 'a2', text: 'Configure 24-hr auto-delegation for absent approvers', owner: 'AP Manager', due: 'Week 3', done: true },
+              { id: 'a3', text: 'Launch daily 10-min aging exception huddle', owner: 'Ops Lead', due: 'Week 4', done: false }
+            ]
+          },
+          control: {
+            plan: [
+              { id: 'cp1', metric: 'Invoice Turnaround (Hrs)', spec: '8 - 36 hrs', method: 'ERP Daily Export + I-MR Chart', freq: 'Daily', reaction: 'If > UCL or > 36h, escalate to AP Lead within 2 hrs' },
+              { id: 'cp2', metric: '% Missing PO Rejects', spec: '< 2%', method: 'Portal Gate Log', freq: 'Weekly', reaction: 'Notify Procurement for vendor onboarding refresh' }
+            ],
+            guardrail: 'Portal blocks submission without valid 10-digit PO; auto-alert triggers if any invoice ages > 24 hrs.'
+          }
+        },
+        {
+          id: 'work-2',
+          mode: 'work',
+          title: 'Trade Settlement Exception Triage',
+          status: 'Active',
+          tags: ['capital-markets', 'reconciliation', 't+1'],
+          currentPhase: 1,
+          define: {
+            problem: 'Settlement exceptions take 4.2 hrs to triage manually across shared inboxes, creating T+1 settlement fail risk.',
+            goal: 'Cut mean triage time under 1.2 hrs and reduce SSI mismatch breaks by 40%.',
+            scope: 'Cash equities settlement desk (synthetic dataset).',
+            stakeholders: 'Settlement Lead, Ops Analysts, Client Desk',
+            sipoc: { s: 'Brokers, Custodians', i: 'Trade Files, SSI', p: 'Match -> Flag Break -> Triage -> Resolve', o: 'Settled Trades', c: 'Clients, Clearing House' }
+          },
+          measure: {
+            metricName: 'Triage Time (Mins)',
+            lsl: 10,
+            usl: 90,
+            units: 1200,
+            opps: 3,
+            defects: 162,
+            dataStr: '42, 48, 55, 51, 46, 62, 58, 49, 53, 60, 47, 52, 65, 54, 50'
+          },
+          analyze: {
+            pareto: [
+              { name: 'SSI Mismatch', count: 64 },
+              { name: 'Price Discrepancy', count: 28 },
+              { name: 'Quantity Break', count: 14 },
+              { name: 'Late Affirmation', count: 9 }
+            ],
+            fishbone: { People: 'Uneven queue assignment', Process: 'Free-text email triage', Technology: 'No auto-tagging', Materials: 'Stale SSI table', Measurement: 'No aging timer', Environment: 'Market close crunch' },
+            whys: ['Breaks sit in shared inbox without priority.', 'SSI updates are emailed instead of synced to master DB.']
+          },
+          improve: {
+            fmea: [{ id: 'f4', mode: 'Stale SSI', effect: 'T+1 Fail Penalty', sev: 9, occ: 6, det: 5 }],
+            actions: [{ id: 'a4', text: 'Standardize 6 exception reason codes', owner: 'Ops Lead', due: 'Jan 15', done: true }]
+          },
+          control: {
+            plan: [{ id: 'cp3', metric: 'T+1 Clean Settlement %', spec: '>= 98.5%', method: 'Daily Recon Dashboard', freq: 'Daily', reaction: 'Escalate aging > 2 hrs to VP Ops' }],
+            guardrail: 'Automated pre-settlement SSI check 4 hrs before cutoff.'
+          }
+        },
+        {
+          id: 'personal-1',
+          mode: 'personal',
+          title: 'Weekday Dinner & Delivery Spend',
+          status: 'Active',
+          tags: ['budget', 'health', 'routine'],
+          currentPhase: 1,
+          define: {
+            problem: 'Weekday dinners run late after work, leading to 4 food delivery orders a week.',
+            goal: 'Cook dinner at home 5 nights a week and keep delivery to 1/week.',
+            scope: 'Monday to Friday dinners only (weekends excluded).',
+            stakeholders: 'Self & Family'
+          },
+          measure: {
+            targetDays: 20,
+            missedDays: 8,
+            weekLog: [true, true, false, true, true, false, true]
+          },
+          analyze: {
+            whys: [
+              'Too tired to decide what to cook at 7:30 PM.',
+              'No quick veggies or dal prepped in the fridge.',
+              'Skipped Sunday 15-minute menu plan.'
+            ]
+          },
+          improve: {
+            ifThen: [
+              { id: 'it1', trigger: 'It is Sunday 10 AM', action: 'Write a 5-day simple dinner list & order groceries', done: true },
+              { id: 'it2', trigger: 'Work runs past 7:15 PM', action: 'Make 15-min backup khichdi/dosa instead of opening delivery app', done: false }
+            ]
+          },
+          control: {
+            guardrail: 'Removed food delivery app shortcuts from phone home screen; 5-min Sunday check-in.'
+          }
+        },
+        {
+          id: 'personal-2',
+          mode: 'personal',
+          title: 'Morning Walk & Energy Streak',
+          status: 'Draft',
+          tags: ['fitness', 'morning'],
+          currentPhase: 0,
+          define: {
+            problem: 'Morning walks drop off mid-week when I scroll my phone in bed.',
+            goal: 'Complete a 30-minute brisk walk 5 mornings every week.',
+            scope: 'Mon-Sat mornings.',
+            stakeholders: 'Self'
+          },
+          measure: { targetDays: 20, missedDays: 9, weekLog: [true, false, true, true, false, true, false] },
+          analyze: { whys: ['Checking phone in bed eats 25 minutes.', 'Sleeping past 11:30 PM on weekdays.'] },
+          improve: { ifThen: [{ id: 'it3', trigger: 'Alarm rings at 6:15 AM', action: 'Put on shoes already placed by the door', done: false }] },
+          control: { guardrail: 'Minimum 10-min fallback walk on busy days to protect the streak.' }
+        }
+      ];
+    }
+
+    // Complete 61 Lean Six Sigma Tools Master Study Guide
+    const TOOLS_61 = [
+      // DEFINE & MEASURE (13)
+      { id: 1, name: 'DMAIC', icon: '🔄', phase: 'Define & Measure', core15: true, desc: 'Define, Measure, Analyze, Improve, Control — the structured 5-phase Six Sigma improvement framework.', when: 'Any existing process with defects, delays, or high variation.', formula: 'D → M → A → I → C', example: 'Cutting invoice turnaround from 24h to 18h.', aiTip: 'Use AI to draft phase checklists and spot missing gate criteria.' },
+      { id: 2, name: 'Project Charter', icon: '📜', phase: 'Define & Measure', core15: true, desc: 'One-page contract documenting business case, problem statement, goal, scope, timeline, and team.', when: 'Day 1 of Define phase before collecting data.', formula: 'SMART Goal + Scope Boundaries', example: 'Reduce T+1 breaks by 40% in Q1.', aiTip: 'Paste rough notes and ask AI to sharpen into a quantified SMART charter.' },
+      { id: 3, name: 'Voice of the Customer (VOC)', icon: '🗣️', phase: 'Define & Measure', core15: true, desc: 'Captures customer needs, complaints, expectations, and preferences via surveys, interviews, or tickets.', when: 'Define phase to ensure you fix what customers actually care about.', formula: 'Verbatim Feedback → Themes', example: 'Clients complain onboarding takes too many back-and-forth emails.', aiTip: 'Cluster 500 support tickets into top 5 VOC themes in seconds.' },
+      { id: 4, name: 'CTQ Tree', icon: '🌳', phase: 'Define & Measure', core15: true, desc: 'Translates broad customer needs (VOC) into measurable Critical-to-Quality specifications.', when: 'Right after collecting VOC.', formula: 'Need → Drivers → Measurable CTQ', example: '"Fast Service" → Wait Time < 3 mins.', aiTip: 'Ask AI to convert vague customer complaints into measurable CTQ KPIs.' },
+      { id: 5, name: 'SIPOC', icon: '🧩', phase: 'Define & Measure', core15: true, desc: 'High-level 1-page map of Suppliers, Inputs, Process (5-7 steps), Outputs, and Customers.', when: 'Define phase to align stakeholders on exact start/stop scope.', formula: 'S → I → P → O → C', example: 'Vendor → PDF → 4 AP Steps → Payment → Treasury.', aiTip: 'Generate a draft SIPOC table from a 1-paragraph process description.' },
+      { id: 6, name: 'Process Map / Flowchart', icon: '🗺️', phase: 'Define & Measure', core15: true, desc: 'Detailed step-by-step visual diagram showing tasks, decisions, handoffs, and rework loops.', when: 'Define/Measure to uncover hidden handoffs and bottlenecks.', formula: 'Oval(Start) → Box(Step) → Diamond(Decision)', example: 'Swimlane map across Ops, Compliance, and IT.', aiTip: 'Convert SOP text into Mermaid or structured flowchart steps.' },
+      { id: 7, name: 'Value Stream Mapping (VSM)', icon: '🌊', phase: 'Define & Measure', core15: false, desc: 'Maps both material and information flow along with Cycle Time, Wait Time, and Value-Add %.', when: 'End-to-end lead-time reduction in Lean Six Sigma.', formula: 'PCE = Value-Add Time / Total Lead Time', example: 'Revealing 92% of 14-day onboarding is queue wait time.', aiTip: 'Calculate Process Cycle Efficiency and highlight top wait queues.' },
+      { id: 8, name: 'Data Collection Plan', icon: '📋', phase: 'Define & Measure', core15: true, desc: 'Defines exact metrics, data sources, sample size, owner, and collection frequency.', when: 'Start of Measure phase to prevent garbage-in data.', formula: 'What + Who + Where + When + How', example: 'Pull 30 days of ERP timestamps every Monday.', aiTip: 'Ask AI to write SQL queries to extract clean baseline tables.' },
+      { id: 9, name: 'Operational Definition', icon: '📏', phase: 'Define & Measure', core15: false, desc: 'Crystal-clear, unambiguous rule for how a defect or metric is measured so everyone counts the same way.', when: 'Before measuring so two analysts never disagree on what counts as a defect.', formula: 'Criterion + Test Method + Decision Rule', example: '"Late" = posted > 36 business hours after portal timestamp.', aiTip: 'Test your definition by asking AI for edge-case ambiguities.' },
+      { id: 10, name: 'Check Sheet', icon: '☑️', phase: 'Define & Measure', core15: true, desc: 'Simple structured tally form for consistently recording defect types or events in real time.', when: 'Collecting manual frequency data on a desk or shop floor.', formula: 'Category × Time Period Tally', example: 'Tallying missing POs vs price mismatches per shift.', aiTip: 'Turn raw tally counts into a Pareto chart automatically.' },
+      { id: 11, name: 'Measurement System Analysis (MSA)', icon: '🔬', phase: 'Define & Measure', core15: true, desc: 'Verifies that your measurement tool or human reviewers are accurate, repeatable, and consistent.', when: 'Measure phase before trusting process data.', formula: 'Total Var = Part Var + Measurement Var', example: 'Checking if 3 QA auditors score the same call identically.', aiTip: 'Use SigmaStat Lab Gage R&R to check %Study Variation.' },
+      { id: 12, name: 'Gage R&R', icon: '⚖️', phase: 'Define & Measure', core15: true, desc: 'Quantifies Repeatability (same appraiser) and Reproducibility (between appraisers) for continuous data.', when: 'Validating sensors, calipers, or continuous timing methods.', formula: 'GRR = √(EV² + AV²); %GRR < 10% Ideal', example: '2 operators × 5 parts × 2 trials yielding %GRR = 8.4%.', aiTip: 'Run directly in the SigmaStat Lab tab.' },
+      { id: 13, name: 'Baseline Metrics', icon: '📊', phase: 'Define & Measure', core15: false, desc: 'Quantifies current "as-is" process performance (Mean, StDev, DPMO, Sigma Level) before changes.', when: 'End of Measure phase to prove before-vs-after ROI.', formula: 'DPMO = (Defects / (Units × Opps)) × 1,000,000', example: 'Baseline Sigma = 3.1σ, Yield = 94.4%.', aiTip: 'Upload a CSV in SigmaStat Lab to compute all baseline stats at once.' },
+
+      // ANALYZE (14)
+      { id: 14, name: 'Pareto Chart', icon: '📶', phase: 'Analyze', core15: true, desc: 'Sorted bar chart + cumulative % line applying the 80/20 rule to isolate the "vital few" causes.', when: 'Prioritizing which defect categories to attack first.', formula: 'Cumulative % = (Running Sum / Total) × 100', example: 'Top 2 invoice errors cause 72% of all delays.', aiTip: 'Auto-categorize free-text tickets before plotting Pareto.' },
+      { id: 15, name: 'Fishbone / Ishikawa Diagram', icon: '🐟', phase: 'Analyze', core15: true, desc: 'Visual cause-and-effect diagram grouping potential causes into 6Ms (People, Process, Tech, Materials, Measurement, Environment).', when: 'Team brainstorming of all possible root causes.', formula: '6M Categories → Effect (Problem)', example: 'Mapping why T+1 settlement breaks happen.', aiTip: 'Ask AI to suggest overlooked 6M causes for your industry.' },
+      { id: 16, name: 'Cause-and-Effect Matrix', icon: '🧮', phase: 'Analyze', core15: false, desc: 'Weighted matrix scoring how strongly each process input (X) impacts customer outputs (Y).', when: 'Narrowing 20+ Fishbone ideas down to top 3-5 Xs to test.', formula: 'Score = Σ (Input Rating × Customer Weight)', example: 'Ranking PO validation highest for speed & accuracy.', aiTip: 'Have AI score initial X-to-Y impact weights for team review.' },
+      { id: 17, name: '5 Whys', icon: '❓', phase: 'Analyze', core15: true, desc: 'Iterative questioning technique asking "Why?" repeatedly until reaching an actionable systemic root cause.', when: 'Digging past surface symptoms to fix the true process gap.', formula: 'Symptom → Why 1 → ... → Systemic Root Cause', example: 'Late invoice → No PO → Portal allows blank PO field.', aiTip: 'Ask AI to challenge your 5 Whys chain for logic leaps.' },
+      { id: 18, name: 'Histogram', icon: '📊', phase: 'Analyze', core15: true, desc: 'Frequency distribution bars showing data shape (normal, skewed, bimodal), center, and spread.', when: 'Inspecting continuous data distribution before statistical tests.', formula: 'Bins ≈ √n; Overlay Normal Bell Curve', example: 'Spotting a right-skewed tail in call handle time.', aiTip: 'Auto-generated in SigmaStat Lab from any pasted or CSV column.' },
+      { id: 19, name: 'Box Plot', icon: '📦', phase: 'Analyze', core15: true, desc: 'Compact visual showing Median, Q1, Q3, IQR, whiskers, and statistical outliers across groups.', when: 'Comparing shifts, teams, or regions side-by-side.', formula: 'Outlier if < Q1-1.5·IQR or > Q3+1.5·IQR', example: 'Spotting 44 hr outlier invoice instantly.', aiTip: 'Use SigmaStat Lab to highlight outliers automatically.' },
+      { id: 20, name: 'Scatter Plot', icon: '✨', phase: 'Analyze', core15: false, desc: 'X-Y coordinate plot revealing positive, negative, nonlinear, or zero relationship between two variables.', when: 'Checking if input X drives output Y.', formula: 'Plot (Xi, Yi) pairs', example: 'Batch Size vs Processing Time.', aiTip: 'Run Linear Regression in SigmaStat Lab for scatter + trendline.' },
+      { id: 21, name: 'Stratification', icon: '🗂️', phase: 'Analyze', core15: false, desc: 'Splitting combined data by shift, location, supplier, or product to expose hidden patterns.', when: 'Overall average looks fine, but specific segments fail.', formula: 'Slice Dataset by Factor (Shift/Region)', example: 'Night shift has 3× higher error rate than day shift.', aiTip: 'Filter CSV columns by category to compare group means.' },
+      { id: 22, name: 'Run Chart', icon: '📈', phase: 'Analyze', core15: false, desc: 'Time-ordered line chart with a median line to spot trends, shifts, or cycles without control limits.', when: 'Early monitoring of time-series performance.', formula: 'Time (X) vs Metric (Y) + Median Line', example: 'Tracking daily ticket backlog over 30 days.', aiTip: 'Upgrade to an I-MR Control Chart in SigmaStat Lab for statistical limits.' },
+      { id: 23, name: 'Hypothesis Testing', icon: '⚖️', phase: 'Analyze', core15: true, desc: 'Statistical test (t-test, Chi-Square, etc.) proving whether an observed difference is real or random chance.', when: 'Validating root causes or before-vs-after pilot gains.', formula: 'If p-value < 0.05 → Reject Null (H₀)', example: 'Proving new SOP cut handle time (p = 0.004).', aiTip: 'Use the 2-Sample t-Test in SigmaStat Lab.' },
+      { id: 24, name: 'Confidence Intervals', icon: '🎯', phase: 'Analyze', core15: false, desc: 'Range of values likely to contain the true population mean (typically at 95% confidence).', when: 'Reporting sample estimates honestly to leadership.', formula: 'CI = x̄ ± t*(s / √n)', example: 'True mean turnaround is 22.1 to 26.7 hrs (95% CI).', aiTip: 'Always pair point averages with a 95% CI.' },
+      { id: 25, name: 'Correlation Analysis', icon: '🔗', phase: 'Analyze', core15: false, desc: 'Measures strength and direction of linear association between two continuous variables (-1 to +1).', when: 'Screening candidate X variables quickly.', formula: 'r = Σ(x-x̄)(y-ȳ) / √[Σ(x-x̄)²Σ(y-ȳ)²]', example: 'r = 0.89 between batch size and cycle time.', aiTip: 'Remember: correlation does not automatically prove causation.' },
+      { id: 26, name: 'Regression Analysis', icon: '📉', phase: 'Analyze', core15: false, desc: 'Models the mathematical equation predicting output Y from one or more input variables X.', when: 'Quantifying exactly how much Y changes per unit of X.', formula: 'Y = b₀ + b₁X; R² = % Variance Explained', example: 'Time = 4.2 + 0.85*(Batch Size), R² = 84%.', aiTip: 'Run Linear Regression directly in SigmaStat Lab.' },
+      { id: 27, name: 'ANOVA (Analysis of Variance)', icon: '📊', phase: 'Analyze', core15: false, desc: 'Tests whether the means of 3 or more groups differ significantly using the F-statistic.', when: 'Comparing 3+ teams, machines, or vendors simultaneously.', formula: 'F = MS_between / MS_within', example: 'Comparing turnaround across 3 regional hubs.', aiTip: 'Run One-Way ANOVA in SigmaStat Lab.' },
+
+      // IMPROVE (12)
+      { id: 28, name: 'Brainstorming', icon: '💡', phase: 'Improve', core15: false, desc: 'Structured idea generation encouraging quantity and creativity before filtering solutions.', when: 'Start of Improve phase once root causes are verified.', formula: 'Diverge (Ideas) → Converge (Select)', example: 'Generating 15 ways to prevent missing POs.', aiTip: 'Use AI as a rapid brainstorming partner for countermeasure ideas.' },
+      { id: 29, name: 'Solution Selection Matrix', icon: '🔢', phase: 'Improve', core15: false, desc: 'Weighted scoring grid comparing candidate solutions against cost, speed, risk, and customer impact.', when: 'Choosing objectively between competing fixes.', formula: 'Total = Σ (Criteria Weight × Score)', example: 'Portal validation beats hiring extra temp staff.', aiTip: 'Document scoring rationale clearly for sponsor sign-off.' },
+      { id: 30, name: 'Impact-Effort Matrix', icon: '🎯', phase: 'Improve', core15: false, desc: '2×2 grid plotting solutions by Benefit vs Effort to spot Quick Wins first.', when: 'Sequencing your implementation roadmap.', formula: 'High Impact + Low Effort = Quick Win', example: 'Auto-delegating leave approvers is a Quick Win.', aiTip: 'Ship Quick Wins in Week 1 to build team momentum.' },
+      { id: 31, name: 'FMEA', icon: '🛡️', phase: 'Improve', core15: true, desc: 'Failure Modes & Effects Analysis — proactively scores failure risks by Severity, Occurrence, and Detection.', when: 'Before piloting a new process to prevent unintended failures.', formula: 'RPN = Severity × Occurrence × Detection', example: 'Blank PO RPN = 8×7×4 = 224 (High Priority).', aiTip: 'Use the interactive FMEA table inside the Improve phase.' },
+      { id: 32, name: 'Design of Experiments (DOE)', icon: '🧪', phase: 'Improve', core15: true, desc: 'Systematic multi-factor testing (e.g., 2^k factorial) to find optimal settings and factor interactions.', when: 'Optimizing complex processes with interacting variables.', formula: '2^k Runs (k = factors at Low/High)', example: 'Testing temperature × pressure × speed together.', aiTip: 'Start with a 2-level screening design before full optimization.' },
+      { id: 33, name: 'Pilot Testing', icon: '✈️', phase: 'Improve', core15: false, desc: 'Small-scale, controlled trial of the improved process before full organization rollout.', when: 'Validating that your solution works in real life with low risk.', formula: 'Small Scope + Fixed Window + Before/After KPI', example: 'Testing new intake portal with top 20 vendors for 2 weeks.', aiTip: 'Use 2-Sample t-Test to verify pilot vs baseline improvement.' },
+      { id: 34, name: 'Kaizen', icon: '⚡', phase: 'Improve', core15: false, desc: 'Focused, rapid continuous improvement event (often 3-5 days) empowering frontline teams.', when: 'Solving well-understood localized waste quickly.', formula: 'Small Incremental Gains Every Day', example: '3-day Kaizen to reorganize AP exception queue.', aiTip: 'Capture before/after metrics on day 1 and day 5.' },
+      { id: 35, name: 'Poka-Yoke (Mistake-Proofing)', icon: '🔒', phase: 'Improve', core15: false, desc: 'Designing a step so errors are physically or digitally impossible—or caught instantly.', when: 'Replacing "be more careful" reminders with permanent system guardrails.', formula: 'Prevent > Detect > Rework', example: 'Mandatory 10-digit PO field that blocks blank uploads.', aiTip: 'Always ask: how can software make this error impossible?' },
+      { id: 36, name: '5S Workplace Organization', icon: '🧹', phase: 'Improve', core15: false, desc: 'Sort, Set in Order, Shine, Standardize, Sustain — removes clutter in physical or digital workspaces.', when: 'Teams waste time hunting for files, templates, or tools.', formula: 'Sort → Set → Shine → Standardize → Sustain', example: 'Cleaning shared SharePoint folders into one naming standard.', aiTip: 'Apply Digital 5S to shared drives and team dashboards.' },
+      { id: 37, name: 'Standard Work', icon: '📘', phase: 'Improve', core15: false, desc: 'Documents the single best-known sequence, timing, and method for performing a task.', when: 'Eliminating person-to-person variation after improvement.', formula: 'Sequence + Takt/Cycle Time + Standard WIP', example: '1-page visual guide for 3-way invoice matching.', aiTip: 'Keep Standard Work visual and under 1 page so teams actually use it.' },
+      { id: 38, name: 'Cost-Benefit Analysis', icon: '💰', phase: 'Improve', core15: false, desc: 'Compares total implementation & ongoing costs against quantified financial savings and ROI.', when: 'Securing budget approval from Finance or leadership.', formula: 'ROI = (Net Benefit / Total Cost) × 100%', example: '$12k automation saves $85k/yr (Payback: 2 months).', aiTip: 'Separate hard savings (cash) from soft savings (capacity freed).' },
+      { id: 39, name: 'Future-State VSM', icon: '🚀', phase: 'Improve', core15: false, desc: 'Redesigned Value Stream Map eliminating bottlenecks, handoffs, and non-value-add queues.', when: 'Blueprinting the target end-to-end process before rollout.', formula: 'Target Lead Time & Target Flow', example: 'Cutting onboarding from 14 days to 5 days.', aiTip: 'Compare Current-State vs Future-State PCE % side by side.' },
+
+      // CONTROL (10)
+      { id: 40, name: 'Control Chart', icon: '📉', phase: 'Control', core15: true, desc: 'Time-series chart with Center Line (CL) and ±3σ Control Limits (UCL/LCL) to separate common vs special cause variation.', when: 'Monitoring ongoing process stability in real time.', formula: 'UCL/LCL = CL ± 3σ (or A2·R̄, 2.66·MR̄)', example: 'I-MR chart flagging Point #14 (44 hrs) in red.', aiTip: 'Run I-MR, Xbar-R, p-Chart, and u-Chart live in SigmaStat Lab.' },
+      { id: 41, name: 'Statistical Process Control (SPC)', icon: '🎛️', phase: 'Control', core15: false, desc: 'Ongoing statistical methodology using control charts and run rules to detect process drift early.', when: 'Sustaining gains after handing the project back to Operations.', formula: 'Monitor → Detect Special Cause → React', example: 'Automated daily SPC monitoring on settlement SLA.', aiTip: 'Never react to common-cause noise; only investigate special causes.' },
+      { id: 42, name: 'Control Plan', icon: '📑', phase: 'Control', core15: true, desc: 'Living handover document specifying KPIs, spec limits, sampling frequency, owner, and reaction plan.', when: 'Control phase handover to the Process Owner.', formula: 'Metric + Spec + Method + Freq + Reaction Plan', example: 'Daily ERP export; if > 36h escalate within 2 hrs.', aiTip: 'Build your Control Plan directly inside the Control tab.' },
+      { id: 43, name: 'Standard Operating Procedure (SOP)', icon: '📄', phase: 'Control', core15: false, desc: 'Formal approved step-by-step instruction manual for consistent execution and new-hire training.', when: 'Locking in the improved workflow permanently.', formula: 'Purpose + Steps + Roles + Version Control', example: 'Updated AP Exception Handling SOP v2.0.', aiTip: 'Use AI to draft clean SOPs from your Improve action checklist.' },
+      { id: 44, name: 'Process Audit', icon: '🔍', phase: 'Control', core15: false, desc: 'Periodic independent check verifying that the team is still following the new standard work.', when: '30, 60, and 90 days post-launch to prevent backsliding.', formula: 'Layered Process Audit (LPA) Checklist', example: 'Monthly spot-check of 10 random invoices.', aiTip: 'Keep audits short (5-10 min) and focused on coaching, not blame.' },
+      { id: 45, name: 'Visual Management', icon: '🖥️', phase: 'Control', core15: false, desc: 'Dashboards, color-coded boards, and status indicators making normal vs abnormal visible in 5 seconds.', when: 'Daily huddles so teams spot issues without digging in spreadsheets.', formula: 'Green (On Target) vs Red (Action Needed)', example: 'Live red badge when aging queue exceeds 5 items.', aiTip: 'Put your top 3 Control Plan KPIs on one clean screen.' },
+      { id: 46, name: 'Response / Reaction Plan', icon: '🚨', phase: 'Control', core15: false, desc: 'Pre-agreed "If X happens, do Y immediately" playbook when a control chart triggers an alert.', when: 'Paired with every Control Chart so operators know exactly what to do.', formula: 'Trigger → Immediate Containment → Escalation', example: 'If turnaround > UCL, reallocate 2 analysts within 1 hr.', aiTip: 'Include specific owner names and response SLAs.' },
+      { id: 47, name: 'Capability Analysis', icon: '🎯', phase: 'Control', core15: false, desc: 'Compares actual process spread (6σ) and centering against Customer Spec Limits (LSL / USL).', when: 'Proving a stable process can consistently meet customer specs.', formula: 'Process Spread vs Customer Tolerance', example: 'Verifying invoice turnaround fits inside 8–36 hrs.', aiTip: 'Auto-calculated in SigmaStat Lab with Cp, Cpk, Pp, Ppk.' },
+      { id: 48, name: 'Cp and Cpk', icon: '📐', phase: 'Control', core15: false, desc: 'Cp measures potential capability (spread); Cpk measures actual capability (spread + centering).', when: 'Quantifying process capability; Cpk >= 1.33 is industry benchmark.', formula: 'Cp=(USL-LSL)/6σ; Cpk=min((USL-μ)/3σ, (μ-LSL)/3σ)', example: 'Cp = 1.45, Cpk = 1.38 (Capable & centered).', aiTip: 'If Cp is high but Cpk is low, simply recenter the process mean.' },
+      { id: 49, name: 'Lessons-Learned Review', icon: '🎓', phase: 'Control', core15: false, desc: 'Structured closeout reflection capturing what worked, what failed, and how to replicate wins.', when: 'Project closure before celebrating with the team.', formula: 'Keep / Stop / Start + Replication Playbook', example: 'Replicating PO portal gate to 3 other regional entities.', aiTip: 'Export your Executive Summary to archive lessons learned.' },
+
+      // LEAN SIX SIGMA (12)
+      { id: 50, name: 'Waste Analysis (DOWNTIME)', icon: '🗑️', phase: 'Lean', core15: false, desc: 'Identifies 8 wastes: Defects, Overproduction, Waiting, Non-utilized talent, Transportation, Inventory, Motion, Overprocessing.', when: 'Walking a process (Gemba) to strip out non-value-add effort.', formula: 'D-O-W-N-T-I-M-E', example: 'Eliminating triple-approval signoffs (Overprocessing).', aiTip: 'Tag every flowchart step as VA (Value-Add) or NVA (Waste).' },
+      { id: 51, name: 'Takt Time', icon: '⏱️', phase: 'Lean', core15: false, desc: 'The exact heartbeat/pace required to match customer demand without overproducing.', when: 'Balancing team staffing and capacity to real demand.', formula: 'Takt = Available Time / Customer Demand', example: '450 mins / 90 tickets = 5.0 mins per ticket.', aiTip: 'Calculate live in the SigmaStat Lab DPMO & Takt tab.' },
+      { id: 52, name: 'Cycle-Time Analysis', icon: '⏲️', phase: 'Lean', core15: false, desc: 'Measures actual elapsed time to complete one unit or task from start to finish.', when: 'Comparing each step against Takt Time to spot overload.', formula: 'Cycle Time = Finish Time - Start Time', example: 'Step 2 takes 7 mins vs 5-min Takt Time (Bottleneck!).', aiTip: 'Track both Touch Time (active) and Wait Time (idle).' },
+      { id: 53, name: 'Bottleneck Analysis', icon: '🍾', phase: 'Lean', core15: false, desc: 'Identifies the single slowest constraint step limiting the throughput of the entire system.', when: 'Output is stuck even though most team members are busy.', formula: 'Throughput = Rate of Slowest Step', example: 'Compliance review queue limits total onboarding speed.', aiTip: 'Improving non-bottleneck steps only creates larger queues.' },
+      { id: 54, name: 'Spaghetti Diagram', icon: '🍝', phase: 'Lean', core15: false, desc: 'Traces physical movement (or digital screen/system hops) with continuous lines to expose wasted motion.', when: 'Redesigning office layouts, warehouses, or multi-screen workflows.', formula: 'Map Path → Count Hops/Distance → Simplify', example: 'Cutting analyst clicks across 6 disconnected tabs down to 2.', aiTip: 'Map "Digital Spaghetti" by counting app switches per transaction.' },
+      { id: 55, name: 'Visual Workplace', icon: '👁️', phase: 'Lean', core15: false, desc: 'Self-explaining workspace where standards, queues, and abnormalities are immediately obvious.', when: 'Reducing constant status-check emails and micro-management.', formula: 'See Status in < 5 Seconds', example: 'Color-coded SLA aging board visible to the whole desk.', aiTip: 'Combine with 5S and daily 10-minute standups.' },
+      { id: 56, name: 'Flow Analysis', icon: '➡️', phase: 'Lean', core15: false, desc: 'Eliminates batching, stoppages, backflows, and queues to move toward smooth continuous flow.', when: 'Work sits in big batches waiting for end-of-day handoffs.', formula: 'Reduce Batch Size → Smooth Pull Flow', example: 'Processing invoices hourly instead of weekly batches.', aiTip: 'Smaller batch sizes expose defects 10× faster.' },
+      { id: 57, name: 'Kanban', icon: '🃏', phase: 'Lean', core15: false, desc: 'Visual pull-system with explicit Work-in-Progress (WIP) limits preventing team overload.', when: 'Teams juggle too many half-finished tasks simultaneously.', formula: 'To Do → Doing (WIP Limit) → Done', example: 'Capping active exceptions per analyst at 5 items.', aiTip: 'Little’s Law: Lower WIP = Faster Lead Time.' },
+      { id: 58, name: 'Total Productive Maintenance (TPM)', icon: '🔧', phase: 'Lean', core15: false, desc: 'Proactive preventive maintenance maximizing equipment/system uptime and reliability.', when: 'Unplanned downtime or IT outages disrupt delivery.', formula: 'OEE = Availability × Performance × Quality', example: 'Scheduled weekend ERP indexing preventing Monday freezes.', aiTip: 'Track unplanned downtime minutes as a key reliability KPI.' },
+      { id: 59, name: 'Quick Changeover / SMED', icon: '🏎️', phase: 'Lean', core15: false, desc: 'Single-Minute Exchange of Die — slashes setup/switching time between tasks or product runs.', when: 'Context switching or batch setup wastes hours.', formula: 'Convert Internal Setup → External Prep', example: 'Pre-loading report templates before month-end close.', aiTip: 'Prepare checklists before the clock starts.' },
+      { id: 60, name: 'Heijunka (Level Loading)', icon: '⚖️', phase: 'Lean', core15: false, desc: 'Smooths out uneven workload spikes across days/weeks to prevent burnout and quality drops.', when: 'Monday/month-end surges break SLAs while mid-week is idle.', formula: 'Level Volume + Level Mix Over Time', example: 'Spreading vendor billing cycles across 4 weekly waves.', aiTip: 'Pair with Takt Time to design steady daily staffing.' },
+      { id: 61, name: 'Andon', icon: '🚦', phase: 'Lean', core15: false, desc: 'Real-time visual/audio alert signal empowering anyone to flag an abnormality immediately.', when: 'Catching defects at the source before they snowball downstream.', formula: 'Detect Anomaly → Pull Andon → Swarm & Fix', example: 'Automated Slack/Teams alert when error rate > 5%.', aiTip: 'Make pulling the Andon psychologically safe and fast.' }
+    ];
+
+    /* =========================================================================
+       2. APPLICATION STATE & LOCALSTORAGE
+       ========================================================================= */
+    let appState = {
+      mode: 'work',           // 'work' | 'personal'
+      tab: 'workspace',       // 'projects' | 'workspace' | 'lab' | 'guide'
+      activeProjectId: 'work-walkthrough',
+      statusFilter: 'All',
+      phaseFilter: 'All',
+      searchQuery: '',
+      labTool: 'continuous',  // 'continuous' | 'xbarr' | 'pu' | 'regression' | 'gagerr' | 'hypo' | 'dpmo'
+      guideFilter: 'All',     // 'All' | 'Core 15' | 'Define & Measure' | 'Analyze' | 'Improve' | 'Control' | 'Lean'
+      guideSearch: '',
+      showSymbols: false,
+      showFormulas: false,
+      studiedIds: [1, 2, 5, 14, 15, 17],
+      projects: []
+    };
+
+    // Standalone SigmaStat Lab working inputs (editable & importable via SheetJS)
+    let labData = {
+      continuous: {
+        label: 'Invoice Turnaround (Hrs)',
+        lsl: 8,
+        usl: 36,
+        valuesStr: '21, 23, 20, 24, 22, 25, 21, 23, 26, 22, 24, 23, 25, 44, 22, 21, 24, 23, 22, 24'
+      },
+      xbarr: {
+        subgroupSize: 5,
+        rowsStr: '10.1, 10.3, 9.9, 10.2, 10.0\n10.2, 10.0, 10.1, 9.8, 10.1\n10.4, 10.2, 10.3, 10.1, 10.5\n9.9, 10.1, 10.0, 9.8, 10.2\n10.3, 10.2, 10.4, 10.1, 10.0\n10.8, 11.1, 10.9, 11.0, 10.7\n10.1, 9.9, 10.0, 10.2, 10.1\n10.0, 10.2, 9.8, 10.1, 10.0\n10.2, 10.1, 10.3, 9.9, 10.1\n10.1, 10.0, 10.2, 10.1, 9.9'
+      },
+      pu: {
+        type: 'p', // 'p' | 'u'
+        rows: [
+          { id: 1, defects: 4, n: 100 }, { id: 2, defects: 6, n: 120 },
+          { id: 3, defects: 3, n: 100 }, { id: 4, defects: 5, n: 110 },
+          { id: 5, defects: 14, n: 100 }, { id: 6, defects: 4, n: 95 },
+          { id: 7, defects: 5, n: 105 }, { id: 8, defects: 3, n: 100 },
+          { id: 9, defects: 6, n: 115 }, { id: 10, defects: 4, n: 100 }
+        ]
+      },
+      regression: {
+        xLabel: 'Batch Size (Invoices)',
+        yLabel: 'Processing Time (Hrs)',
+        pairsStr: '10, 12.5\n15, 16.2\n20, 20.1\n25, 23.8\n30, 28.4\n35, 31.9\n40, 36.5\n45, 40.2\n50, 44.8\n55, 48.1'
+      },
+      gagerr: {
+        // 2 Operators x 5 Parts x 2 Trials
+        op1: [[10.1, 10.2], [12.4, 12.3], [15.0, 15.1], [18.2, 18.0], [20.5, 20.6]],
+        op2: [[10.2, 10.1], [12.5, 12.4], [15.2, 15.0], [18.3, 18.1], [20.4, 20.7]]
+      },
+      hypo: {
+        g1Name: 'Before Pilot', g1Str: '24, 26, 25, 28, 23, 27, 29, 25, 26, 24',
+        g2Name: 'After Pilot',  g2Str: '18, 20, 19, 21, 17, 19, 22, 18, 20, 19',
+        g3Name: 'Hub C (ANOVA)', g3Str: '22, 23, 21, 24, 22, 25, 23, 21, 22, 24'
+      },
+      dpmo: { units: 1000, opps: 4, defects: 32, availTime: 450, demand: 90 }
+    };
+
+    // SheetJS Client-Side Import State
+    let importState = {
+      fileName: '',
+      workbook: null,
+      sheetNames: [],
+      selectedSheet: '',
+      rows: [],
+      numericCols: [],
+      col1: '',
+      col2: ''
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.projects) && parsed.projects.length) {
+            appState = { ...appState, ...parsed };
+            return;
+          }
+        }
+      } catch (e) { console.warn('Storage load fallback', e); }
+      appState.projects = getSeedProjects();
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          mode: appState.mode,
+          tab: appState.tab,
+          activeProjectId: appState.activeProjectId,
+          studiedIds: appState.studiedIds,
+          projects: appState.projects
+        }));
+      } catch (e) { console.warn('Storage save skipped', e); }
+    }
+
+    /* =========================================================================
+       3. SIGMASTAT STATISTICAL ENGINE (PURE JS)
+       ========================================================================= */
+    function parseNums(str) {
+      return String(str || '').split(/[\s,;]+/).map(Number).filter(n => Number.isFinite(n));
+    }
+    function mean(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0; }
+    function stdevSample(arr) {
+      if (arr.length < 2) return 0;
+      const m = mean(arr);
+      return Math.sqrt(arr.reduce((s, v) => s + (v - m) ** 2, 0) / (arr.length - 1));
+    }
+    function quantile(sorted, q) {
+      if (!sorted.length) return 0;
+      const pos = (sorted.length - 1) * q;
+      const base = Math.floor(pos), rest = pos - base;
+      return sorted[base + 1] !== undefined ? sorted[base] + rest * (sorted[base + 1] - sorted[base]) : sorted[base];
+    }
+    function normPDF(x, m, s) {
+      if (s <= 0) return 0;
+      return Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+    }
+    // Acklam rational approximation for inverse standard normal CDF
+    function approxNormSInv(p) {
+      p = Math.min(0.9999999, Math.max(0.0000001, p));
+      const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+      const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+      const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+      const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+      const plow = 0.02425, phigh = 1 - plow;
+      let q, r;
+      if (p < plow) {
+        q = Math.sqrt(-2 * Math.log(p));
+        return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+      }
+      if (p <= phigh) {
+        q = p - 0.5; r = q * q;
+        return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+      }
+      q = Math.sqrt(-2 * Math.log(1 - p));
+      return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+    }
+    // Standard normal CDF (Abramowitz & Stegun)
+    function normCDF(z) {
+      const t = 1 / (1 + 0.2316419 * Math.abs(z));
+      const d = 0.3989422804014327 * Math.exp(-z * z / 2);
+      const p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+      return z >= 0 ? 1 - p : p;
+    }
+
+    function calcDescriptive(arr) {
+      if (!arr.length) return null;
+      const sorted = [...arr].sort((a, b) => a - b);
+      const m = mean(arr), s = stdevSample(arr);
+      const q1 = quantile(sorted, 0.25), med = quantile(sorted, 0.5), q3 = quantile(sorted, 0.75);
+      const iqr = q3 - q1;
+      const outliers = arr.filter(v => v < q1 - 1.5 * iqr || v > q3 + 1.5 * iqr);
+      return { n: arr.length, mean: m, median: med, stdev: s, min: sorted[0], max: sorted[sorted.length - 1], q1, q3, iqr, outliers };
+    }
+
+    function calcIMR(arr) {
+      if (arr.length < 2) return null;
+      const mrs = [];
+      for (let i = 1; i < arr.length; i++) mrs.push(Math.abs(arr[i] - arr[i - 1]));
+      const clI = mean(arr), clMR = mean(mrs);
+      const sigmaWithin = clMR / 1.128; // d2 for n=2
+      const uclI = clI + 2.66 * clMR, lclI = clI - 2.66 * clMR;
+      const uclMR = 3.267 * clMR, lclMR = 0;
+      const oocI = arr.map((v, i) => (v > uclI || v < lclI) ? i : -1).filter(i => i >= 0);
+      const oocMR = mrs.map((v, i) => v > uclMR ? i + 1 : -1).filter(i => i >= 0);
+      return { clI, uclI, lclI, clMR, uclMR, lclMR, mrs, sigmaWithin, oocI, oocMR };
+    }
+
+    function calcCapability(arr, lsl, usl) {
+      if (arr.length < 2) return null;
+      const m = mean(arr), sOverall = stdevSample(arr);
+      const imr = calcIMR(arr);
+      const sWithin = imr.sigmaWithin || sOverall || 0.0001;
+      const sO = sOverall || 0.0001;
+      const hasL = Number.isFinite(lsl), hasU = Number.isFinite(usl);
+      const cp = (hasL && hasU) ? (usl - lsl) / (6 * sWithin) : null;
+      const pp = (hasL && hasU) ? (usl - lsl) / (6 * sO) : null;
+      const cpkL = hasL ? (m - lsl) / (3 * sWithin) : Infinity;
+      const cpkU = hasU ? (usl - m) / (3 * sWithin) : Infinity;
+      const cpk = Math.min(cpkL, cpkU);
+      const ppkL = hasL ? (m - lsl) / (3 * sO) : Infinity;
+      const ppkU = hasU ? (usl - m) / (3 * sO) : Infinity;
+      const ppk = Math.min(ppkL, ppkU);
+      // Est. DPMO from overall normal tail
+      let pOut = 0;
+      if (hasL) pOut += normCDF((lsl - m) / sO);
+      if (hasU) pOut += (1 - normCDF((usl - m) / sO));
+      const dpmo = Math.round(pOut * 1e6);
+      const sigma = Math.max(0, Math.min(6, approxNormSInv(1 - pOut) + 1.5));
+      return { cp, cpk: Number.isFinite(cpk) ? cpk : 0, pp, ppk: Number.isFinite(ppk) ? ppk : 0, dpmo, sigma };
+    }
+
+    function calcDPMO(units, opps, defects) {
+      const tot = Math.max(1, (Number(units) || 0) * Math.max(1, Number(opps) || 1));
+      const d = Math.max(0, Number(defects) || 0);
+      const dpmo = (d / tot) * 1e6;
+      const yieldRatio = Math.max(0, Math.min(1, 1 - d / tot));
+      const sigma = Math.max(0, Math.min(6, approxNormSInv(yieldRatio) + 1.5));
+      return { dpmo: Math.round(dpmo), yieldPct: yieldRatio * 100, sigma };
+    }
+
+    function calcXbarR(rowsStr) {
+      const subgroups = String(rowsStr || '').trim().split('\n')
+        .map(line => parseNums(line))
+        .filter(r => r.length >= 2);
+      if (subgroups.length < 2) return null;
+      const n = Math.min(10, Math.max(2, subgroups[0].length));
+      const c = SPC_CONST[n];
+      const xbars = subgroups.map(g => mean(g));
+      const ranges = subgroups.map(g => Math.max(...g) - Math.min(...g));
+      const xDoubleBar = mean(xbars), rBar = mean(ranges);
+      const uclX = xDoubleBar + c.A2 * rBar, lclX = xDoubleBar - c.A2 * rBar;
+      const uclR = c.D4 * rBar, lclR = c.D3 * rBar;
+      const oocX = xbars.map((v, i) => (v > uclX || v < lclX) ? i : -1).filter(i => i >= 0);
+      const oocR = ranges.map((v, i) => (v > uclR || v < lclR) ? i : -1).filter(i => i >= 0);
+      return { n, subgroups, xbars, ranges, xDoubleBar, rBar, uclX, lclX, uclR, lclR, oocX, oocR, c };
+    }
+
+    function calcPU(rows, type) {
+      const valid = rows.filter(r => Number(r.n) > 0 && Number(r.defects) >= 0);
+      if (!valid.length) return null;
+      const totDef = valid.reduce((s, r) => s + Number(r.defects), 0);
+      const totN = valid.reduce((s, r) => s + Number(r.n), 0);
+      const cl = totDef / totN;
+      const pts = valid.map((r, i) => {
+        const n = Number(r.n), d = Number(r.defects);
+        const val = d / n;
+        const se = type === 'p' ? Math.sqrt((cl * Math.max(0, 1 - cl)) / n) : Math.sqrt(cl / n);
+        const ucl = type === 'p' ? Math.min(1, cl + 3 * se) : cl + 3 * se;
+        const lcl = Math.max(0, cl - 3 * se);
+        return { idx: i + 1, n, d, val, ucl, lcl, ooc: val > ucl || val < lcl };
+      });
+      return { type, cl, pts, oocCount: pts.filter(p => p.ooc).length };
+    }
+
+    function calcRegression(pairsStr) {
+      const pairs = String(pairsStr || '').trim().split('\n')
+        .map(line => parseNums(line))
+        .filter(p => p.length >= 2)
+        .map(p => ({ x: p[0], y: p[1] }));
+      if (pairs.length < 3) return null;
+      const n = pairs.length;
+      const mx = mean(pairs.map(p => p.x)), my = mean(pairs.map(p => p.y));
+      let sxx = 0, syy = 0, sxy = 0;
+      pairs.forEach(p => { sxx += (p.x - mx) ** 2; syy += (p.y - my) ** 2; sxy += (p.x - mx) * (p.y - my); });
+      if (sxx === 0) return null;
+      const b1 = sxy / sxx, b0 = my - b1 * mx;
+      const r = syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0;
+      const r2 = r * r;
+      const adjR2 = n > 2 ? 1 - (1 - r2) * (n - 1) / (n - 2) : r2;
+      const sse = pairs.reduce((s, p) => s + (p.y - (b0 + b1 * p.x)) ** 2, 0);
+      const seSlope = Math.sqrt((sse / (n - 2)) / sxx);
+      const tStat = seSlope > 0 ? b1 / seSlope : 0;
+      const pApprox = 2 * (1 - normCDF(Math.abs(tStat)));
+      return { n, pairs, b0, b1, r, r2, adjR2, tStat, pApprox };
+    }
+
+    function calcGageRR(op1, op2) {
+      // Xbar & R method: 2 Operators, 5 Parts, 2 Trials
+      const K1 = 0.8862; // 1/d2 for 2 trials (m=2)
+      const K2 = 0.7071; // 1/d2 for 2 operators (k=2)
+      const K3 = 0.4030; // 1/d2 for 5 parts (n=5)
+      const allRanges = [];
+      const op1Vals = [], op2Vals = [], partMeans = [];
+      for (let p = 0; p < 5; p++) {
+        const a = op1[p].map(Number), b = op2[p].map(Number);
+        allRanges.push(Math.abs(a[0] - a[1]), Math.abs(b[0] - b[1]));
+        op1Vals.push(...a); op2Vals.push(...b);
+        partMeans.push(mean([...a, ...b]));
+      }
+      const rDoubleBar = mean(allRanges);
+      const xDiff = Math.abs(mean(op1Vals) - mean(op2Vals));
+      const rp = Math.max(...partMeans) - Math.min(...partMeans);
+      const ev = rDoubleBar * K1;
+      const avTerm = (xDiff * K2) ** 2 - (ev ** 2) / (5 * 2);
+      const av = avTerm > 0 ? Math.sqrt(avTerm) : 0;
+      const grr = Math.sqrt(ev ** 2 + av ** 2);
+      const pv = rp * K3;
+      const tv = Math.sqrt(grr ** 2 + pv ** 2) || 0.0001;
+      const pctEV = (ev / tv) * 100, pctAV = (av / tv) * 100, pctGRR = (grr / tv) * 100, pctPV = (pv / tv) * 100;
+      const ndc = Math.max(1, Math.floor(1.41 * (pv / (grr || 0.0001))));
+      let verdict = 'Acceptable (<10%)', badge = 'bg-emerald-100 text-emerald-800';
+      if (pctGRR > 30) { verdict = 'Unacceptable (>30%)'; badge = 'bg-rose-100 text-rose-800'; }
+      else if (pctGRR >= 10) { verdict = 'Marginal (10–30%)'; badge = 'bg-amber-100 text-amber-800'; }
+      return { ev, av, grr, pv, tv, pctEV, pctAV, pctGRR, pctPV, ndc, verdict, badge };
+    }
+
+    function calcWelchT(a, b) {
+      if (a.length < 2 || b.length < 2) return null;
+      const m1 = mean(a), m2 = mean(b), v1 = stdevSample(a) ** 2, v2 = stdevSample(b) ** 2;
+      const se = Math.sqrt(v1 / a.length + v2 / b.length) || 0.0001;
+      const t = (m1 - m2) / se;
+      const dfNum = (v1 / a.length + v2 / b.length) ** 2;
+      const dfDen = ((v1 / a.length) ** 2) / (a.length - 1) + ((v2 / b.length) ** 2) / (b.length - 1);
+      const df = dfDen > 0 ? dfNum / dfDen : a.length + b.length - 2;
+      const pApprox = 2 * (1 - normCDF(Math.abs(t)));
+      return { m1, m2, diff: m1 - m2, t, df, pApprox, sig: pApprox < 0.05 };
+    }
+
+    function calcANOVA(groups) {
+      const valid = groups.filter(g => g.length >= 2);
+      if (valid.length < 2) return null;
+      const all = valid.flat(), grandMean = mean(all), N = all.length, k = valid.length;
+      let ssb = 0, ssw = 0;
+      valid.forEach(g => {
+        const gm = mean(g);
+        ssb += g.length * (gm - grandMean) ** 2;
+        g.forEach(v => ssw += (v - gm) ** 2);
+      });
+      const dfB = k - 1, dfW = N - k;
+      const msb = ssb / dfB, msw = ssw / (dfW || 1);
+      const fStat = msw > 0 ? msb / msw : 0;
+      // Rough F-critical threshold at alpha=0.05 (~3.2 for typical df)
+      const sig = fStat > 3.2;
+      return { ssb, ssw, dfB, dfW, msb, msw, fStat, sig };
+    }
+
+    /* =========================================================================
+       4. INLINE RESPONSIVE SVG CHART GENERATORS
+       ========================================================================= */
+    function svgHistogram(arr, lsl, usl) {
+      if (arr.length < 2) return '<div class="text-xs text-slate-400 p-4 text-center">Need at least 2 numbers</div>';
+      const desc = calcDescriptive(arr);
+      const bins = Math.min(10, Math.max(5, Math.ceil(Math.sqrt(arr.length))));
+      const minV = Math.min(desc.min, Number.isFinite(lsl) ? lsl : desc.min);
+      const maxV = Math.max(desc.max, Number.isFinite(usl) ? usl : desc.max);
+      const span = (maxV - minV) || 1;
+      const step = span / bins;
+      const counts = Array(bins).fill(0);
+      arr.forEach(v => {
+        const idx = Math.min(bins - 1, Math.max(0, Math.floor((v - minV) / step)));
+        counts[idx]++;
+      });
+      const maxC = Math.max(...counts, 1);
+      const W = 420, H = 180, pad = { l: 30, r: 16, t: 18, b: 28 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      const sx = v => pad.l + ((v - minV) / span) * cw;
+      const sy = c => pad.t + ch - (c / maxC) * ch;
+
+      let bars = counts.map((c, i) => {
+        const x = pad.l + (i / bins) * cw + 2;
+        const bw = (cw / bins) - 4;
+        const y = sy(c), bh = (pad.t + ch) - y;
+        return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(2, bw).toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="#6366f1" fill-opacity="0.78" />`;
+      }).join('');
+
+      // Normal Bell Curve Overlay
+      let curvePts = [];
+      for (let i = 0; i <= 40; i++) {
+        const xVal = minV + (i / 40) * span;
+        const yDensity = normPDF(xVal, desc.mean, desc.stdev || 1) * arr.length * step;
+        curvePts.push(`${sx(xVal).toFixed(1)},${Math.max(pad.t, sy(yDensity)).toFixed(1)}`);
+      }
+      const curve = `<polyline fill="none" stroke="#1e1b4b" stroke-width="2" points="${curvePts.join(' ')}" />`;
+
+      const specLine = (val, label, color) => {
+        if (!Number.isFinite(val)) return '';
+        const x = sx(val);
+        return `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${pad.t + ch}" stroke="${color}" stroke-width="1.5" stroke-dasharray="4 3"/>
+                <text x="${x}" y="${pad.t - 4}" text-anchor="middle" font-size="9" font-weight="700" fill="${color}">${label}</text>`;
+      };
+
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto">
+        <line x1="${pad.l}" y1="${pad.t + ch}" x2="${W - pad.r}" y2="${pad.t + ch}" stroke="#cbd5e1" />
+        ${bars}${curve}
+        ${specLine(lsl, 'LSL', '#dc2626')}${specLine(usl, 'USL', '#dc2626')}
+        <text x="${pad.l}" y="${H - 8}" font-size="9" fill="#64748b">${minV.toFixed(1)}</text>
+        <text x="${W / 2}" y="${H - 8}" text-anchor="middle" font-size="9" fill="#64748b">Mean: ${desc.mean.toFixed(2)}</text>
+        <text x="${W - pad.r}" y="${H - 8}" text-anchor="end" font-size="9" fill="#64748b">${maxV.toFixed(1)}</text>
+      </svg>`;
+    }
+
+    function svgBoxPlot(arr) {
+      if (arr.length < 2) return '';
+      const d = calcDescriptive(arr);
+      const W = 420, H = 95, pad = { l: 24, r: 24 };
+      const span = (d.max - d.min) || 1;
+      const sx = v => pad.l + ((v - d.min) / span) * (W - pad.l - pad.r);
+      const nonOut = arr.filter(v => !d.outliers.includes(v));
+      const wMin = nonOut.length ? Math.min(...nonOut) : d.min;
+      const wMax = nonOut.length ? Math.max(...nonOut) : d.max;
+      const yMid = 44;
+
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto">
+        <line x1="${sx(wMin)}" y1="${yMid}" x2="${sx(wMax)}" y2="${yMid}" stroke="#64748b" stroke-width="2" />
+        <line x1="${sx(wMin)}" y1="${yMid - 10}" x2="${sx(wMin)}" y2="${yMid + 10}" stroke="#64748b" stroke-width="2" />
+        <line x1="${sx(wMax)}" y1="${yMid - 10}" x2="${sx(wMax)}" y2="${yMid + 10}" stroke="#64748b" stroke-width="2" />
+        <rect x="${sx(d.q1)}" y="${yMid - 16}" width="${Math.max(3, sx(d.q3) - sx(d.q1))}" height="32" rx="4" fill="#eef2ff" stroke="#4f46e5" stroke-width="2" />
+        <line x1="${sx(d.median)}" y1="${yMid - 16}" x2="${sx(d.median)}" y2="${yMid + 16}" stroke="#312e81" stroke-width="2.5" />
+        ${d.outliers.map(o => `<circle cx="${sx(o)}" cy="${yMid}" r="4.5" fill="#e11d48" />`).join('')}
+        <text x="${sx(d.min)}" y="82" font-size="9" fill="#64748b">${d.min.toFixed(1)}</text>
+        <text x="${sx(d.median)}" y="18" text-anchor="middle" font-size="9" font-weight="700" fill="#312e81">Med: ${d.median.toFixed(1)}</text>
+        <text x="${sx(d.max)}" y="82" text-anchor="end" font-size="9" fill="#64748b">${d.max.toFixed(1)}</text>
+      </svg>`;
+    }
+
+    function svgControlChart(values, ucl, cl, lcl, title, startIdx = 1) {
+      if (!values.length) return '';
+      const W = 460, H = 165, pad = { l: 40, r: 44, t: 22, b: 22 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      const minY = Math.min(...values, lcl) * 0.96;
+      const maxY = Math.max(...values, ucl) * 1.04;
+      const spanY = (maxY - minY) || 1;
+      const sx = i => pad.l + (values.length === 1 ? cw / 2 : (i / (values.length - 1)) * cw);
+      const sy = v => pad.t + ch - ((v - minY) / spanY) * ch;
+
+      const pts = values.map((v, i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(' ');
+      const dots = values.map((v, i) => {
+        const ooc = v > ucl || v < lcl;
+        return `<circle cx="${sx(i).toFixed(1)}" cy="${sy(v).toFixed(1)}" r="${ooc ? 4.5 : 3}" fill="${ooc ? '#e11d48' : '#4f46e5'}" />
+                ${ooc ? `<text x="${sx(i).toFixed(1)}" y="${(sy(v) - 7).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#e11d48">#${i + startIdx}</text>` : ''}`;
+      }).join('');
+
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto">
+        <text x="${pad.l}" y="13" font-size="10" font-weight="700" fill="#334155">${title}</text>
+        <line x1="${pad.l}" y1="${sy(ucl)}" x2="${W - pad.r}" y2="${sy(ucl)}" stroke="#e11d48" stroke-width="1.2" stroke-dasharray="4 3" />
+        <line x1="${pad.l}" y1="${sy(cl)}" x2="${W - pad.r}" y2="${sy(cl)}" stroke="#10b981" stroke-width="1.5" />
+        <line x1="${pad.l}" y1="${sy(lcl)}" x2="${W - pad.r}" y2="${sy(lcl)}" stroke="#e11d48" stroke-width="1.2" stroke-dasharray="4 3" />
+        <text x="${W - pad.r + 4}" y="${sy(ucl) + 3}" font-size="8.5" font-weight="700" fill="#e11d48">UCL ${ucl.toFixed(1)}</text>
+        <text x="${W - pad.r + 4}" y="${sy(cl) + 3}" font-size="8.5" font-weight="700" fill="#059669">CL ${cl.toFixed(1)}</text>
+        <text x="${W - pad.r + 4}" y="${sy(lcl) + 3}" font-size="8.5" font-weight="700" fill="#e11d48">LCL ${lcl.toFixed(1)}</text>
+        <polyline fill="none" stroke="#6366f1" stroke-width="1.8" points="${pts}" />
+        ${dots}
+      </svg>`;
+    }
+
+    function svgPUChart(res) {
+      if (!res || !res.pts.length) return '';
+      const pts = res.pts;
+      const W = 460, H = 185, pad = { l: 42, r: 18, t: 22, b: 24 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      const maxY = Math.max(...pts.map(p => Math.max(p.val, p.ucl)), res.cl * 1.5, 0.05) * 1.1;
+      const sx = i => pad.l + (pts.length === 1 ? cw / 2 : (i / (pts.length - 1)) * cw);
+      const sy = v => pad.t + ch - (v / maxY) * ch;
+
+      // Stepped UCL & LCL paths for variable sample sizes
+      const stepPath = (key) => pts.map((p, i) => {
+        const x1 = i === 0 ? pad.l : (sx(i - 1) + sx(i)) / 2;
+        const x2 = i === pts.length - 1 ? W - pad.r : (sx(i) + sx(i + 1)) / 2;
+        const y = sy(p[key]);
+        return `${i === 0 ? 'M' : 'L'} ${x1.toFixed(1)} ${y.toFixed(1)} L ${x2.toFixed(1)} ${y.toFixed(1)}`;
+      }).join(' ');
+
+      const linePts = pts.map((p, i) => `${sx(i).toFixed(1)},${sy(p.val).toFixed(1)}`).join(' ');
+      const dots = pts.map((p, i) => `<circle cx="${sx(i).toFixed(1)}" cy="${sy(p.val).toFixed(1)}" r="${p.ooc ? 4.5 : 3}" fill="${p.ooc ? '#e11d48' : '#4f46e5'}" />`).join('');
+
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto">
+        <text x="${pad.l}" y="13" font-size="10" font-weight="700" fill="#334155">${res.type.toUpperCase()}-Chart (CL = ${res.cl.toFixed(3)}) — Stepped limits reflect variable n</text>
+        <path d="${stepPath('ucl')}" fill="none" stroke="#e11d48" stroke-width="1.3" stroke-dasharray="4 2" />
+        <path d="${stepPath('lcl')}" fill="none" stroke="#e11d48" stroke-width="1.3" stroke-dasharray="4 2" />
+        <line x1="${pad.l}" y1="${sy(res.cl)}" x2="${W - pad.r}" y2="${sy(res.cl)}" stroke="#10b981" stroke-width="1.5" />
+        <polyline fill="none" stroke="#6366f1" stroke-width="1.8" points="${linePts}" />
+        ${dots}
+        <text x="${pad.l - 4}" y="${sy(maxY) + 8}" text-anchor="end" font-size="8.5" fill="#64748b">${maxY.toFixed(2)}</text>
+        <text x="${pad.l - 4}" y="${sy(0)}" text-anchor="end" font-size="8.5" fill="#64748b">0</text>
+      </svg>`;
+    }
+
+    function svgScatterRegression(reg, xLbl, yLbl) {
+      if (!reg) return '';
+      const W = 440, H = 200, pad = { l: 42, r: 18, t: 18, b: 30 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      const xs = reg.pairs.map(p => p.x), ys = reg.pairs.map(p => p.y);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+      const spanX = (maxX - minX) || 1, spanY = (maxY - minY) || 1;
+      const sx = x => pad.l + ((x - minX) / spanX) * cw;
+      const sy = y => pad.t + ch - ((y - minY) / spanY) * ch;
+
+      const y1 = reg.b0 + reg.b1 * minX, y2 = reg.b0 + reg.b1 * maxX;
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto">
+        <line x1="${pad.l}" y1="${pad.t + ch}" x2="${W - pad.r}" y2="${pad.t + ch}" stroke="#cbd5e1" />
+        <line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${pad.t + ch}" stroke="#cbd5e1" />
+        <line x1="${sx(minX)}" y1="${sy(y1)}" x2="${sx(maxX)}" y2="${sy(y2)}" stroke="#e11d48" stroke-width="2" />
+        ${reg.pairs.map(p => `<circle cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="4" fill="#4f46e5" fill-opacity="0.85" />`).join('')}
+        <text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="9" font-weight="600" fill="#64748b">${escapeHtml(xLbl)}</text>
+        <text x="${pad.l}" y="12" font-size="9" font-weight="700" fill="#334155">${escapeHtml(yLbl)}</text>
+      </svg>`;
+    }
+
+    function svgPareto(items) {
+      if (!items.length) return '';
+      const sorted = [...items].sort((a, b) => b.count - a.count);
+      const tot = sorted.reduce((s, i) => s + Number(i.count), 0) || 1;
+      const W = 440, H = 185, pad = { l: 32, r: 34, t: 20, b: 36 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      const maxC = Math.max(...sorted.map(i => Number(i.count)), 1);
+      const bw = cw / sorted.length;
+      let run = 0, cumPts = [];
+      const bars = sorted.map((it, i) => {
+        run += Number(it.count);
+        const pct = (run / tot) * 100;
+        const x = pad.l + i * bw + 6;
+        const w = Math.max(12, bw - 12);
+        const y = pad.t + ch - (Number(it.count) / maxC) * ch;
+        const bh = (pad.t + ch) - y;
+        const cy = pad.t + ch - (pct / 100) * ch;
+        cumPts.push(`${(x + w / 2).toFixed(1)},${cy.toFixed(1)}`);
+        return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="#4f46e5" fill-opacity="0.82"/>
+                <text x="${(x + w / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#334155">${it.count}</text>
+                <text x="${(x + w / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="8" fill="#64748b">${escapeHtml(it.name.slice(0, 12))}</text>`;
+      }).join('');
+      const y80 = pad.t + ch - 0.8 * ch;
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto">
+        <line x1="${pad.l}" y1="${y80}" x2="${W - pad.r}" y2="${y80}" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="4 2" />
+        <text x="${W - pad.r + 3}" y="${y80 + 3}" font-size="8.5" font-weight="700" fill="#d97706">80%</text>
+        ${bars}
+        <polyline fill="none" stroke="#e11d48" stroke-width="2" points="${cumPts.join(' ')}" />
+      </svg>`;
+    }
+
+    function svgGroupCompare(groups) {
+      const valid = groups.filter(g => g.vals.length >= 2);
+      if (!valid.length) return '';
+      const all = valid.flatMap(g => g.vals);
+      const minV = Math.min(...all), maxV = Math.max(...all), span = (maxV - minV) || 1;
+      const W = 420, H = 140, pad = { l: 36, r: 16, t: 18, b: 26 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      const sy = v => pad.t + ch - ((v - minV) / span) * ch;
+      const step = cw / valid.length;
+      const cols = valid.map((g, i) => {
+        const cx = pad.l + i * step + step / 2;
+        const m = mean(g.vals), s = stdevSample(g.vals);
+        return `<line x1="${cx}" y1="${sy(Math.min(maxV, m + s))}" x2="${cx}" y2="${sy(Math.max(minV, m - s))}" stroke="#6366f1" stroke-width="2.5" />
+                <circle cx="${cx}" cy="${sy(m)}" r="5" fill="#4f46e5" />
+                <text x="${cx}" y="${sy(m) - 8}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1e1b4b">${m.toFixed(1)}</text>
+                <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="9" fill="#475569">${escapeHtml(g.name)}</text>`;
+      }).join('');
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto">
+        <line x1="${pad.l}" y1="${pad.t + ch}" x2="${W - pad.r}" y2="${pad.t + ch}" stroke="#cbd5e1" />
+        ${cols}
+      </svg>`;
+    }
+
+    /* =========================================================================
+       5. CLIENT-SIDE CSV / EXCEL UPLOAD (SHEETJS) & SAMPLE CSV DOWNLOAD
+       ========================================================================= */
+    function downloadSampleCSV() {
+      const csv = [
+        'Turnaround_Hrs,Batch_Size,Defects_Count,Sample_Size',
+        '21,12,4,100', '23,15,6,120', '20,11,3,100', '24,18,5,110', '22,14,14,100',
+        '25,20,4,95',  '21,13,5,105', '23,16,3,100', '26,22,6,115', '22,15,4,100',
+        '24,19,5,100', '23,17,4,100', '25,21,6,110', '44,38,15,100','22,14,3,100',
+        '21,12,4,100', '24,18,5,105', '23,16,4,100', '22,15,3,100', '24,19,5,100'
+      ].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'SixSigma_Sample_Data.csv';
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast('Downloaded SixSigma_Sample_Data.csv');
+    }
+
+    function handleFileUpload(file) {
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel parser still loading—please retry in 2 seconds.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          importState.fileName = file.name;
+          importState.workbook = wb;
+          importState.sheetNames = wb.SheetNames;
+          loadImportSheet(wb.SheetNames[0]);
+          showToast(`Loaded ${file.name} (${importState.rows.length} rows)`);
+        } catch (err) {
+          console.error(err);
+          showToast('Could not parse file. Please upload a valid .csv or .xlsx.');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function loadImportSheet(sheetName) {
+      importState.selectedSheet = sheetName;
+      const ws = importState.workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      importState.rows = rows;
+      const cols = rows.length ? Object.keys(rows[0]) : [];
+      importState.numericCols = cols.filter(c => rows.some(r => r[c] !== '' && Number.isFinite(Number(r[c]))));
+      importState.col1 = importState.numericCols[0] || '';
+      importState.col2 = importState.numericCols[1] || importState.numericCols[0] || '';
+      renderApp();
+    }
+
+    function applyImportedData(target) {
+      if (!importState.rows.length || !importState.col1) return;
+      const col1Vals = importState.rows.map(r => Number(r[importState.col1])).filter(Number.isFinite);
+      if (target === 'continuous') {
+        labData.continuous.label = importState.col1;
+        labData.continuous.valuesStr = col1Vals.join(', ');
+        appState.labTool = 'continuous';
+      } else if (target === 'xbarr') {
+        const n = labData.xbarr.subgroupSize || 5;
+        const lines = [];
+        for (let i = 0; i + n <= col1Vals.length; i += n) lines.push(col1Vals.slice(i, i + n).join(', '));
+        if (lines.length < 2) { showToast(`Need at least ${n * 2} numeric rows for Xbar-R (n=${n})`); return; }
+        labData.xbarr.rowsStr = lines.join('\n');
+        appState.labTool = 'xbarr';
+      } else if (target === 'regression') {
+        const pairs = importState.rows
+          .map(r => [Number(r[importState.col1]), Number(r[importState.col2])])
+          .filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+        labData.regression.xLabel = importState.col1;
+        labData.regression.yLabel = importState.col2;
+        labData.regression.pairsStr = pairs.map(p => `${p[0]}, ${p[1]}`).join('\n');
+        appState.labTool = 'regression';
+      } else if (target === 'pu') {
+        const rows = importState.rows
+          .map((r, i) => ({ id: i + 1, defects: Number(r[importState.col1]), n: Number(r[importState.col2]) }))
+          .filter(r => Number.isFinite(r.defects) && Number.isFinite(r.n) && r.n > 0);
+        if (!rows.length) { showToast('Pick Defects (Col 1) and Sample Size (Col 2)'); return; }
+        labData.pu.rows = rows.slice(0, 30);
+        appState.labTool = 'pu';
+      } else if (target === 'project') {
+        const p = getActiveProject();
+        if (p && p.mode === 'work') {
+          p.measure.metricName = importState.col1;
+          p.measure.dataStr = col1Vals.join(', ');
+          saveState();
+        }
+      }
+      showToast(`Populated ${target.toUpperCase()} from ${importState.col1}`);
+      renderApp();
+    }
+
+    function renderImportCard(compactTarget) {
+      return `
+        <div class="bg-white rounded-2xl border border-accent-soft p-3.5 sm:p-4 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                <span>📂 1-Click CSV / Excel Import</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">100% Local &amp; Private</span>
+              </h3>
+              <p class="text-[11px] text-slate-500">Your file never leaves your browser. Drop .csv or .xlsx to auto-generate charts.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="downloadSampleCSV()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700">⬇ Sample .CSV</button>
+              <label class="px-3 py-1.5 rounded-xl bg-accent text-white text-[11px] font-bold cursor-pointer shadow-xs">
+                Upload File
+                <input type="file" accept=".csv,.xlsx,.xls" class="hidden" onchange="handleFileUpload(this.files[0])" />
+              </label>
+            </div>
+          </div>
+          ${importState.rows.length ? `
+            <div class="bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-2.5 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-slate-700">📄 ${escapeHtml(importState.fileName)} · ${importState.rows.length} rows · ${importState.numericCols.length} numeric cols</span>
+                ${importState.sheetNames.length > 1 ? `
+                  <select onchange="loadImportSheet(this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold">
+                    ${importState.sheetNames.map(s => `<option value="${escapeHtml(s)}" ${s === importState.selectedSheet ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+                  </select>` : ''}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Primary Column (or X / Defects)</label>
+                  <select onchange="importState.col1=this.value" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold">
+                    ${importState.numericCols.map(c => `<option value="${escapeHtml(c)}" ${c === importState.col1 ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Secondary Column (Y / Sample Size)</label>
+                  <select onchange="importState.col2=this.value" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold">
+                    ${importState.numericCols.map(c => `<option value="${escapeHtml(c)}" ${c === importState.col2 ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${compactTarget === 'project'
+                  ? `<button onclick="applyImportedData('project')" class="px-3 py-1.5 rounded-lg bg-accent text-white text-[11px] font-bold">Load into Active Project</button>`
+                  : `
+                    <button onclick="applyImportedData('continuous')" class="px-2.5 py-1.5 rounded-lg bg-accent text-white text-[11px] font-bold">→ Continuous + I-MR</button>
+                    <button onclick="applyImportedData('xbarr')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-bold">→ Xbar-R</button>
+                    <button onclick="applyImportedData('pu')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-bold">→ p / u-Chart</button>
+                    <button onclick="applyImportedData('regression')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-bold">→ Regression (X vs Y)</button>
+                  `}
+              </div>
+            </div>` : ''}
+        </div>`;
+    }
+
+    /* =========================================================================
+       6. VIEW RENDERERS (PROJECTS, WORKSPACE, SIGMASTAT LAB, MASTER GUIDE)
+       ========================================================================= */
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getActiveProject() {
+      return appState.projects.find(p => p.id === appState.activeProjectId && p.mode === appState.mode)
+        || appState.projects.find(p => p.mode === appState.mode) || null;
+    }
+
+    function renderNavigation() {
+      const workTabs = [
+        { id: 'projects', icon: '📁', label: 'Projects' },
+        { id: 'workspace', icon: '🧭', label: 'Workspace' },
+        { id: 'lab', icon: '📊', label: 'SigmaStat Lab' },
+        { id: 'guide', icon: '📚', label: 'Master Guide' }
+      ];
+      const personalTabs = [
+        { id: 'projects', icon: '📁', label: 'My Habits' },
+        { id: 'workspace', icon: '✨', label: 'Tracker' },
+        { id: 'guide', icon: '💡', label: 'Simple Guide' }
+      ];
+      const tabs = appState.mode === 'work' ? workTabs : personalTabs;
+      if (!tabs.some(t => t.id === appState.tab)) appState.tab = tabs[1].id;
+
+      document.getElementById('desktop-nav').innerHTML = tabs.map(t => `
+        <button onclick="switchTab('${t.id}')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+          appState.tab === t.id ? 'bg-accent text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+        }">${t.icon} ${t.label}</button>`).join('');
+
+      document.getElementById('mobile-nav').innerHTML = tabs.map(t => `
+        <button onclick="switchTab('${t.id}')" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold transition ${
+          appState.tab === t.id ? 'text-accent bg-accent-soft' : 'text-slate-500'
+        }"><span class="text-base leading-none">${t.icon}</span><span>${t.label}</span></button>`).join('');
+
+      // Mode buttons
+      const bw = document.getElementById('btn-mode-work'), bp = document.getElementById('btn-mode-personal');
+      bw.className = `px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition ${appState.mode === 'work' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600'}`;
+      bp.className = `px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition ${appState.mode === 'personal' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600'}`;
+    }
+
+    function renderProjectsView() {
+      const filtered = appState.projects.filter(p => {
+        if (p.mode !== appState.mode) return false;
+        if (appState.statusFilter !== 'All' && p.status !== appState.statusFilter) return false;
+        if (appState.phaseFilter !== 'All' && String(p.currentPhase) !== appState.phaseFilter) return false;
+        if (appState.searchQuery) {
+          const hay = `${p.title} ${p.tags.join(' ')} ${p.define.problem}`.toLowerCase();
+          if (!hay.includes(appState.searchQuery.toLowerCase())) return false;
+        }
+        return true;
+      });
+
+      return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">${appState.mode === 'work' ? 'Work / Ops Projects' : 'My Personal Habits & Goals'}</h2>
+            <p class="text-xs text-slate-500">${appState.mode === 'work' ? 'Manage DMAIC projects, filter by phase, or start a new one.' : 'Simple everyday routines you want to fix or build.'}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="confirmReset()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50">Reset Samples</button>
+            <button onclick="openNewProjectModal()" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-bold shadow-sm">+ New Project</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 flex flex-col sm:flex-row gap-2.5">
+          <input type="text" value="${escapeHtml(appState.searchQuery)}" oninput="appState.searchQuery=this.value;renderApp()" placeholder="Search projects or tags..."
+            class="flex-1 px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus-accent" />
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            ${['All', 'Active', 'Completed', 'Draft'].map(s => `
+              <button onclick="appState.statusFilter='${s}';renderApp()" class="px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 ${
+                appState.statusFilter === s ? 'bg-accent text-white' : 'bg-slate-100 text-slate-600'
+              }">${s}</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          ${filtered.map(p => `
+            <div onclick="openProject('${p.id}')" class="bg-white rounded-2xl border p-4 cursor-pointer transition hover:shadow-md ${
+              p.id === appState.activeProjectId ? 'border-accent ring-2 ring-slate-200/70' : 'border-slate-200'
+            }">
+              <div class="flex items-start justify-between gap-2 mb-1.5">
+                <h3 class="text-sm font-extrabold text-slate-900">${escapeHtml(p.title)}</h3>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-accent-soft text-accent-dark shrink-0">${p.status}</span>
+              </div>
+              <p class="text-xs text-slate-500 line-clamp-2 mb-3">${escapeHtml(p.define.problem || 'No description yet.')}</p>
+              <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 mb-1">
+                <span>Phase ${p.currentPhase + 1}: ${PHASES[p.currentPhase]}</span>
+                <span>${Math.round(((p.currentPhase + 1) / 5) * 100)}%</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-accent rounded-full" style="width:${Math.round(((p.currentPhase + 1) / 5) * 100)}%"></div>
+              </div>
+            </div>`).join('') || '<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">No matching projects. Click "+ New Project" to add one.</div>'}
+        </div>`;
+    }
+
+    function getNextStepPrompt(p) {
+      if (p.mode === 'personal') {
+        if (!p.define.problem) return { text: 'Start by writing one everyday habit you want to fix.', phase: 0 };
+        if (!p.analyze.whys.filter(Boolean).length) return { text: 'Add a quick "Why" to spot what triggers your slip.', phase: 2 };
+        return { text: 'Check off your daily win in Measure or add an If-Then plan in Improve!', phase: 1 };
+      }
+      const nums = parseNums(p.measure.dataStr);
+      const imr = calcIMR(nums);
+      if (imr && imr.oocI.length) {
+        return { text: `🚨 SPC Alert: ${imr.oocI.length} out-of-control point(s) detected (Point #${imr.oocI[0] + 1} = ${nums[imr.oocI[0]]}). Inspect the I-MR Chart in Control or investigate root causes in Analyze!`, phase: 4, alert: true };
+      }
+      if (!p.define.problem) return { text: 'Next Step: Fill in your Problem Statement & SIPOC in Define.', phase: 0 };
+      if (nums.length < 5) return { text: 'Next Step: Paste or upload at least 5 baseline numbers in Measure.', phase: 1 };
+      if (!p.analyze.whys.filter(Boolean).length) return { text: 'Next Step: Log root causes in Analyze (Pareto, Fishbone, 5 Whys).', phase: 2 };
+      return { text: 'All core DMAIC phases populated! Click "Summary / PDF" to export your executive report.', phase: 4 };
+    }
+
+    function renderWorkspaceView() {
+      const p = getActiveProject();
+      if (!p) return `<div class="bg-white rounded-2xl border p-8 text-center space-y-3"><p class="text-sm font-bold">No project selected</p><button onclick="openNewProjectModal()" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-bold">+ New Project</button></div>`;
+      const next = getNextStepPrompt(p);
+
+      return `
+        <!-- Smart Next-Step Co-Pilot Bar -->
+        <div class="rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+          next.alert ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-accent-soft/70 border-accent-soft text-accent-dark'
+        }">
+          <div class="text-xs font-semibold flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-white/80 font-extrabold text-[10px] uppercase">Co-Pilot</span>
+            <span>${next.text}</span>
+          </div>
+          <button onclick="setPhase(${next.phase})" class="px-3 py-1 rounded-lg bg-white text-slate-800 border border-slate-200 text-[11px] font-bold shrink-0 self-start sm:self-auto">Jump to Phase →</button>
+        </div>
+
+        <!-- Workspace Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <!-- Header -->
+          <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-accent-soft text-accent-dark">${p.mode === 'work' ? 'Work / Ops DMAIC' : 'Personal Habit Track'}</span>
+                <select onchange="updateProjField('status', this.value)" class="text-[11px] font-bold px-2 py-0.5 rounded-full border border-slate-200 bg-slate-50">
+                  ${['Active', 'Draft', 'Completed'].map(s => `<option value="${s}" ${p.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+              </div>
+              <input type="text" value="${escapeHtml(p.title)}" onchange="updateProjField('title', this.value)"
+                class="text-base sm:text-lg font-extrabold text-slate-900 bg-transparent w-full focus:outline-none border-b border-transparent focus:border-accent" />
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="openSummaryModal()" class="px-3.5 py-2 rounded-xl bg-accent text-white text-xs font-bold shadow-xs">Summary / PDF</button>
+              <button onclick="confirmDelete('${p.id}')" class="px-2.5 py-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 text-xs">🗑️</button>
+            </div>
+          </div>
+
+          <!-- 5-Phase Stepper -->
+          <div class="px-4 py-3 bg-slate-50/70 border-b border-slate-100 flex gap-1.5 overflow-x-auto no-scrollbar">
+            ${PHASES.map((name, idx) => `
+              <button onclick="setPhase(${idx})" class="flex-1 min-w-[92px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                p.currentPhase === idx ? 'bg-accent text-white border-transparent shadow-xs' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }"><span>${idx + 1}.</span><span>${name}</span></button>`).join('')}
+          </div>
+
+          <!-- Phase Content -->
+          <div class="p-4 sm:p-5 space-y-5">
+            ${p.mode === 'work' ? renderWorkPhase(p) : renderPersonalPhase(p)}
+          </div>
+
+          <!-- Footer Prev/Next -->
+          <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+            <button onclick="setPhase(${Math.max(0, p.currentPhase - 1)})" ${p.currentPhase === 0 ? 'disabled' : ''}
+              class="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 disabled:opacity-40">← Prev</button>
+            <span class="text-[11px] text-slate-400">Auto-saved locally</span>
+            <button onclick="${p.currentPhase === 4 ? 'openSummaryModal()' : `setPhase(${p.currentPhase + 1})`}"
+              class="px-4 py-1.5 rounded-xl bg-accent text-white text-xs font-bold shadow-xs">${p.currentPhase === 4 ? 'Export Summary →' : `Next: ${PHASES[p.currentPhase + 1]} →`}</button>
+          </div>
+        </div>`;
+    }
+
+    function renderWorkPhase(p) {
+      if (p.currentPhase === 0) {
+        const sip = p.define.sipoc || { s: '', i: '', p: '', o: '', c: '' };
+        return `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Problem Statement</label>
+              <textarea rows="3" onchange="updateProjNested('define','problem',this.value)" class="w-full p-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl focus-accent">${escapeHtml(p.define.problem)}</textarea></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Target Goal (SMART)</label>
+              <textarea rows="3" onchange="updateProjNested('define','goal',this.value)" class="w-full p-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl focus-accent">${escapeHtml(p.define.goal)}</textarea></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Project Scope</label>
+              <input type="text" value="${escapeHtml(p.define.scope)}" onchange="updateProjNested('define','scope',this.value)" class="w-full p-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl focus-accent" /></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Stakeholders</label>
+              <input type="text" value="${escapeHtml(p.define.stakeholders)}" onchange="updateProjNested('define','stakeholders',this.value)" class="w-full p-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl focus-accent" /></div>
+          </div>
+          <!-- Interactive SIPOC Diagram -->
+          <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-accent-dark">Interactive SIPOC Diagram</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+              ${[['s','Suppliers'],['i','Inputs'],['p','Process'],['o','Outputs'],['c','Customers']].map(([k, lbl]) => `
+                <div class="bg-white rounded-xl border border-slate-200 p-2.5">
+                  <div class="text-[10px] font-extrabold uppercase text-accent mb-1">${lbl}</div>
+                  <textarea rows="2" onchange="updateSIPOC('${k}',this.value)" class="w-full text-xs text-slate-700 focus:outline-none resize-none">${escapeHtml(sip[k])}</textarea>
+                </div>`).join('')}
+            </div>
+          </div>`;
+      }
+
+      if (p.currentPhase === 1) {
+        const nums = parseNums(p.measure.dataStr);
+        const cap = calcCapability(nums, Number(p.measure.lsl), Number(p.measure.usl));
+        const dpmo = calcDPMO(p.measure.units, p.measure.opps, p.measure.defects);
+        return `
+          ${renderImportCard('project')}
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Metric Name</label>
+              <input type="text" value="${escapeHtml(p.measure.metricName)}" onchange="updateProjNested('measure','metricName',this.value)" class="w-full p-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus-accent" /></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">LSL (Lower Spec)</label>
+              <input type="number" step="any" value="${p.measure.lsl}" onchange="updateProjNested('measure','lsl',Number(this.value));renderApp()" class="w-full p-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus-accent" /></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">USL (Upper Spec)</label>
+              <input type="number" step="any" value="${p.measure.usl}" onchange="updateProjNested('measure','usl',Number(this.value));renderApp()" class="w-full p-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus-accent" /></div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Baseline Measurements (comma-separated or imported from CSV/Excel)</label>
+            <textarea rows="2" onchange="updateProjNested('measure','dataStr',this.value);renderApp()" class="w-full p-2.5 text-xs font-mono border border-slate-200 rounded-xl focus-accent">${escapeHtml(p.measure.dataStr)}</textarea>
+          </div>
+          ${cap ? `
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+              <div class="bg-slate-50 rounded-xl border border-slate-200 p-3"><div class="text-[10px] font-bold text-slate-400">Cp / Cpk</div><div class="text-base font-extrabold text-accent">${cap.cp !== null ? cap.cp.toFixed(2) : '-'} / ${cap.cpk.toFixed(2)}</div></div>
+              <div class="bg-slate-50 rounded-xl border border-slate-200 p-3"><div class="text-[10px] font-bold text-slate-400">Pp / Ppk</div><div class="text-base font-extrabold text-slate-800">${cap.pp !== null ? cap.pp.toFixed(2) : '-'} / ${cap.ppk.toFixed(2)}</div></div>
+              <div class="bg-slate-50 rounded-xl border border-slate-200 p-3"><div class="text-[10px] font-bold text-slate-400">Est. DPMO</div><div class="text-base font-extrabold text-slate-800">${cap.dpmo.toLocaleString()}</div></div>
+              <div class="bg-slate-50 rounded-xl border border-slate-200 p-3"><div class="text-[10px] font-bold text-slate-400">Sigma Level</div><div class="text-base font-extrabold text-slate-800">${cap.sigma.toFixed(2)}σ</div></div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="bg-white rounded-xl border border-slate-200 p-3"><div class="text-xs font-bold text-slate-700 mb-1">Histogram + Normal Curve</div>${svgHistogram(nums, Number(p.measure.lsl), Number(p.measure.usl))}</div>
+              <div class="bg-white rounded-xl border border-slate-200 p-3"><div class="text-xs font-bold text-slate-700 mb-1">Box Plot (Red = Outliers)</div>${svgBoxPlot(nums)}</div>
+            </div>` : ''}
+          <div class="bg-slate-50 rounded-xl border border-slate-200 p-3.5 text-xs flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-slate-700">Attribute DPMO Quick Check (${p.measure.units} units, ${p.measure.opps} opps, ${p.measure.defects} defects):</span>
+            <span class="font-extrabold text-accent">DPMO: ${dpmo.dpmo.toLocaleString()} · Yield: ${dpmo.yieldPct.toFixed(2)}% · ${dpmo.sigma.toFixed(2)}σ</span>
+          </div>`;
+      }
+
+      if (p.currentPhase === 2) {
+        const fb = p.analyze.fishbone || {};
+        return `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-extrabold text-slate-800">Pareto (80/20) Defect Chart</h4>
+                <button onclick="addParetoItem()" class="text-[11px] font-bold text-accent">+ Add Cause</button>
+              </div>
+              ${svgPareto(p.analyze.pareto || [])}
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-extrabold text-slate-800">5 Whys Root-Cause Chain</h4>
+                <button onclick="addWhy()" class="text-[11px] font-bold text-accent">+ Add Why</button>
+              </div>
+              <div class="space-y-2">
+                ${(p.analyze.whys || []).map((w, i) => `
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] font-extrabold bg-accent-soft text-accent-dark px-2 py-1.5 rounded-lg shrink-0">Why ${i + 1}</span>
+                    <input type="text" value="${escapeHtml(w)}" onchange="updateWhy(${i},this.value)" class="flex-1 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus-accent" />
+                  </div>`).join('')}
+              </div>
+            </div>
+          </div>
+          <!-- Fishbone 6M Grid -->
+          <div class="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-2">
+            <h4 class="text-xs font-extrabold text-slate-800">🐟 Fishbone (6M) Cause-and-Effect Diagram</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              ${['People','Process','Technology','Materials','Measurement','Environment'].map(m => `
+                <div class="bg-white rounded-lg border border-slate-200 p-2.5">
+                  <div class="text-[10px] font-extrabold uppercase text-accent mb-1">${m}</div>
+                  <input type="text" value="${escapeHtml(fb[m] || '')}" onchange="updateFishbone('${m}',this.value)" class="w-full text-xs text-slate-700 focus:outline-none" placeholder="Add cause..." />
+                </div>`).join('')}
+            </div>
+          </div>`;
+      }
+
+      if (p.currentPhase === 3) {
+        return `
+          <!-- FMEA Risk Table -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-extrabold text-slate-800">🛡️ FMEA Risk Matrix (RPN = S × O × D)</h4>
+              <button onclick="addFmeaRow()" class="text-[11px] font-bold text-accent">+ Add Failure Mode</button>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-[10px] uppercase text-slate-500">
+                  <tr><th class="p-2">Failure Mode</th><th class="p-2">Effect</th><th class="p-2 w-14">Sev</th><th class="p-2 w-14">Occ</th><th class="p-2 w-14">Det</th><th class="p-2 w-16">RPN</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${(p.improve.fmea || []).map((f, i) => {
+                    const rpn = f.sev * f.occ * f.det;
+                    return `<tr>
+                      <td class="p-1.5"><input value="${escapeHtml(f.mode)}" onchange="updateFmea(${i},'mode',this.value)" class="w-full px-2 py-1 border border-slate-200 rounded-lg"/></td>
+                      <td class="p-1.5"><input value="${escapeHtml(f.effect)}" onchange="updateFmea(${i},'effect',this.value)" class="w-full px-2 py-1 border border-slate-200 rounded-lg"/></td>
+                      <td class="p-1.5"><input type="number" min="1" max="10" value="${f.sev}" onchange="updateFmea(${i},'sev',Number(this.value))" class="w-12 px-1.5 py-1 border border-slate-200 rounded-lg"/></td>
+                      <td class="p-1.5"><input type="number" min="1" max="10" value="${f.occ}" onchange="updateFmea(${i},'occ',Number(this.value))" class="w-12 px-1.5 py-1 border border-slate-200 rounded-lg"/></td>
+                      <td class="p-1.5"><input type="number" min="1" max="10" value="${f.det}" onchange="updateFmea(${i},'det',Number(this.value))" class="w-12 px-1.5 py-1 border border-slate-200 rounded-lg"/></td>
+                      <td class="p-1.5 font-extrabold ${rpn >= 150 ? 'text-rose-600' : 'text-accent'}">${rpn}</td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <!-- Action Plan -->
+          <div class="space-y-2">
+            <h4 class="text-xs font-extrabold text-slate-800">Action Plan &amp; Countermeasures</h4>
+            <div class="space-y-1.5">
+              ${(p.improve.actions || []).map((a, i) => `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-xs">
+                  <label class="flex items-center gap-2 cursor-pointer flex-1">
+                    <input type="checkbox" ${a.done ? 'checked' : ''} onchange="toggleWorkAction(${i})" class="accent-indigo-600 w-4 h-4"/>
+                    <span class="${a.done ? 'line-through text-slate-400' : 'font-medium text-slate-800'}">${escapeHtml(a.text)}</span>
+                  </label>
+                  <span class="text-[10px] px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-500">${escapeHtml(a.owner)} · ${escapeHtml(a.due)}</span>
+                </div>`).join('')}
+            </div>
+            <form onsubmit="addWorkAction(event)" class="flex gap-2">
+              <input id="wa-text" required placeholder="Add countermeasure..." class="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus-accent" />
+              <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-accent text-white text-xs font-bold">+ Add</button>
+            </form>
+          </div>`;
+      }
+
+      // Control Phase
+      const nums = parseNums(p.measure.dataStr);
+      const imr = calcIMR(nums);
+      return `
+        ${imr ? `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+            <div class="bg-white rounded-xl border border-slate-200 p-3">${svgControlChart(nums, imr.uclI, imr.clI, imr.lclI, 'Individuals (I) Control Chart', 1)}</div>
+            <div class="bg-white rounded-xl border border-slate-200 p-3">${svgControlChart(imr.mrs, imr.uclMR, imr.clMR, imr.lclMR, 'Moving Range (MR) Chart', 2)}</div>
+          </div>` : ''}
+        <div class="space-y-2">
+          <h4 class="text-xs font-extrabold text-slate-800">📑 Control Plan</h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-[10px] uppercase text-slate-500">
+                <tr><th class="p-2">Metric</th><th class="p-2">Spec</th><th class="p-2">Method</th><th class="p-2">Freq</th><th class="p-2">Reaction Plan</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${(p.control.plan || []).map(r => `<tr><td class="p-2 font-bold">${escapeHtml(r.metric)}</td><td class="p-2">${escapeHtml(r.spec)}</td><td class="p-2">${escapeHtml(r.method)}</td><td class="p-2">${escapeHtml(r.freq)}</td><td class="p-2 text-slate-600">${escapeHtml(r.reaction)}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Poka-Yoke Guardrail</label>
+          <textarea rows="2" onchange="updateProjNested('control','guardrail',this.value)" class="w-full p-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl focus-accent">${escapeHtml(p.control.guardrail)}</textarea>
+        </div>`;
+    }
+
+    function renderPersonalPhase(p) {
+      if (p.currentPhase === 0) {
+        return `
+          <div class="space-y-3.5">
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">What I Want to Fix / Change</label>
+              <textarea rows="2" onchange="updateProjNested('define','problem',this.value)" class="w-full p-2.5 text-sm border border-slate-200 rounded-xl focus-accent">${escapeHtml(p.define.problem)}</textarea></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">My Simple Win Goal</label>
+              <input type="text" value="${escapeHtml(p.define.goal)}" onchange="updateProjNested('define','goal',this.value)" class="w-full p-2.5 text-sm border border-slate-200 rounded-xl focus-accent" /></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">This Week's Focus (What's included &amp; what's not)</label>
+              <input type="text" value="${escapeHtml(p.define.scope)}" onchange="updateProjNested('define','scope',this.value)" class="w-full p-2.5 text-sm border border-slate-200 rounded-xl focus-accent" /></div>
+          </div>`;
+      }
+      if (p.currentPhase === 1) {
+        const t = Math.max(1, Number(p.measure.targetDays) || 1);
+        const m = Math.max(0, Math.min(t, Number(p.measure.missedDays) || 0));
+        const pct = Math.round(((t - m) / t) * 100);
+        const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+        const log = p.measure.weekLog || [false,false,false,false,false,false,false];
+        return `
+          <div class="bg-accent-soft/60 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between"><span class="text-xs font-extrabold text-accent-dark">Habit Consistency</span><span class="text-xl font-extrabold text-accent">${pct}%</span></div>
+            <div class="w-full h-3 bg-white rounded-full overflow-hidden border border-accent-soft"><div class="h-full bg-accent rounded-full transition-all" style="width:${pct}%"></div></div>
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Target Days</label>
+                <input type="number" min="1" value="${t}" onchange="updateProjNested('measure','targetDays',Number(this.value));renderApp()" class="w-full p-2 text-sm bg-white border border-slate-200 rounded-xl"/></div>
+              <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Missed Days</label>
+                <input type="number" min="0" value="${m}" onchange="updateProjNested('measure','missedDays',Number(this.value));renderApp()" class="w-full p-2 text-sm bg-white border border-slate-200 rounded-xl"/></div>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+            <h4 class="text-xs font-extrabold text-slate-800">Tool 1: Weekly Win Tracker (Tap days you won!)</h4>
+            <div class="grid grid-cols-7 gap-1.5">
+              ${days.map((d, i) => `
+                <button onclick="togglePersonalDay(${i})" class="py-2.5 rounded-xl border text-center transition ${
+                  log[i] ? 'bg-accent text-white border-transparent font-extrabold' : 'bg-slate-50 text-slate-500 border-slate-200 font-semibold'
+                }"><div class="text-[10px]">${d}</div><div class="text-sm mt-0.5">${log[i] ? '✓' : '·'}</div></button>`).join('')}
+            </div>
+          </div>`;
+      }
+      if (p.currentPhase === 2) {
+        return `
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold text-slate-800">Tool 2: 5 Whys Habit Check (Why did I slip?)</h4>
+              <button onclick="addWhy()" class="text-xs font-bold text-accent">+ Add Why</button></div>
+            ${(p.analyze.whys || []).map((w, i) => `
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-bold bg-accent-soft text-accent-dark px-2.5 py-2 rounded-xl shrink-0">Why ${i + 1}</span>
+                <input type="text" value="${escapeHtml(w)}" onchange="updateWhy(${i},this.value)" class="flex-1 p-2 text-sm border border-slate-200 rounded-xl focus-accent" />
+              </div>`).join('')}
+          </div>`;
+      }
+      if (p.currentPhase === 3) {
+        return `
+          <div class="space-y-3">
+            <h4 class="text-xs font-extrabold text-slate-800">Tool 3: If–Then Habit Plan</h4>
+            ${(p.improve.ifThen || []).map((it, i) => `
+              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-start gap-2.5 text-xs">
+                <input type="checkbox" ${it.done ? 'checked' : ''} onchange="toggleIfThen(${i})" class="mt-0.5 accent-emerald-600 w-4 h-4"/>
+                <div><span class="font-extrabold text-accent-dark">IF</span> ${escapeHtml(it.trigger)} → <span class="font-extrabold text-accent-dark">THEN</span> ${escapeHtml(it.action)}</div>
+              </div>`).join('')}
+            <form onsubmit="addIfThen(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input id="it-trig" required placeholder="IF (e.g., It's 7 PM)..." class="sm:col-span-5 p-2 text-xs border border-slate-200 rounded-xl focus-accent"/>
+              <input id="it-act" required placeholder="THEN (e.g., Cook 15-min meal)..." class="sm:col-span-5 p-2 text-xs border border-slate-200 rounded-xl focus-accent"/>
+              <button type="submit" class="sm:col-span-2 py-2 rounded-xl bg-accent text-white text-xs font-bold">+ Add</button>
+            </form>
+          </div>`;
+      }
+      return `
+        <div><label class="block text-xs font-bold text-slate-600 mb-1">My Simple Reminder / Guardrail</label>
+          <textarea rows="3" onchange="updateProjNested('control','guardrail',this.value)" class="w-full p-3 text-sm border border-slate-200 rounded-xl focus-accent">${escapeHtml(p.control.guardrail)}</textarea></div>`;
+    }
+
+    /* =========================================================================
+       7. SIGMASTAT LAB VIEW (ALL 7 STATISTICAL WORKBENCHES)
+       ========================================================================= */
+    function renderSigmaStatLab() {
+      const pills = [
+        { id: 'continuous', label: '📊 All-in-One Continuous' },
+        { id: 'xbarr', label: '📈 Xbar-R Chart' },
+        { id: 'pu', label: '📉 p / u-Chart' },
+        { id: 'regression', label: '✨ Linear Regression' },
+        { id: 'gagerr', label: '⚖️ Gage R&R (MSA)' },
+        { id: 'hypo', label: '🧪 t-Test & ANOVA' },
+        { id: 'dpmo', label: '⏱️ DPMO & Takt' }
+      ];
+
+      return `
+        <div class="space-y-4">
+          ${renderImportCard('lab')}
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            ${pills.map(p => `
+              <button onclick="appState.labTool='${p.id}';renderApp()" class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 border transition ${
+                appState.labTool === p.id ? 'bg-accent text-white border-transparent shadow-xs' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }">${p.label}</button>`).join('')}
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+            ${renderLabToolBody()}
+          </div>
+        </div>`;
+    }
+
+    function renderLabToolBody() {
+      if (appState.labTool === 'continuous') {
+        const d = labData.continuous;
+        const arr = parseNums(d.valuesStr);
+        const desc = calcDescriptive(arr), cap = calcCapability(arr, Number(d.lsl), Number(d.usl)), imr = calcIMR(arr);
+        return `
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div class="sm:col-span-2"><label class="block text-[11px] font-bold text-slate-600 mb-1">Dataset Label</label>
+              <input value="${escapeHtml(d.label)}" onchange="labData.continuous.label=this.value;renderApp()" class="w-full p-2 text-xs border border-slate-200 rounded-xl focus-accent"/></div>
+            <div><label class="block text-[11px] font-bold text-slate-600 mb-1">LSL</label>
+              <input type="number" step="any" value="${d.lsl}" onchange="labData.continuous.lsl=Number(this.value);renderApp()" class="w-full p-2 text-xs border border-slate-200 rounded-xl focus-accent"/></div>
+            <div><label class="block text-[11px] font-bold text-slate-600 mb-1">USL</label>
+              <input type="number" step="any" value="${d.usl}" onchange="labData.continuous.usl=Number(this.value);renderApp()" class="w-full p-2 text-xs border border-slate-200 rounded-xl focus-accent"/></div>
+          </div>
+          <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Numeric Data (Paste or Import CSV/Excel above)</label>
+            <textarea rows="2" onchange="labData.continuous.valuesStr=this.value;renderApp()" class="w-full p-2.5 text-xs font-mono border border-slate-200 rounded-xl focus-accent">${escapeHtml(d.valuesStr)}</textarea></div>
+          ${desc && cap && imr ? `
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200"><div class="text-[10px] font-bold text-slate-400">n / Mean</div><div class="text-sm font-extrabold">${desc.n} / ${desc.mean.toFixed(2)}</div></div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200"><div class="text-[10px] font-bold text-slate-400">StDev / IQR</div><div class="text-sm font-extrabold">${desc.stdev.toFixed(2)} / ${desc.iqr.toFixed(2)}</div></div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200"><div class="text-[10px] font-bold text-slate-400">Cp / Cpk</div><div class="text-sm font-extrabold text-accent">${cap.cp.toFixed(2)} / ${cap.cpk.toFixed(2)}</div></div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200"><div class="text-[10px] font-bold text-slate-400">Pp / Ppk</div><div class="text-sm font-extrabold">${cap.pp.toFixed(2)} / ${cap.ppk.toFixed(2)}</div></div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200"><div class="text-[10px] font-bold text-slate-400">Est. Sigma</div><div class="text-sm font-extrabold">${cap.sigma.toFixed(2)}σ</div></div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="border border-slate-200 rounded-xl p-3"><div class="text-xs font-bold mb-1">Histogram + Normal Curve</div>${svgHistogram(arr, Number(d.lsl), Number(d.usl))}</div>
+              <div class="border border-slate-200 rounded-xl p-3"><div class="text-xs font-bold mb-1">Box Plot (${desc.outliers.length} Outliers)</div>${svgBoxPlot(arr)}</div>
+              <div class="border border-slate-200 rounded-xl p-3">${svgControlChart(arr, imr.uclI, imr.clI, imr.lclI, `Individuals (I) — ${imr.oocI.length} OOC`, 1)}</div>
+              <div class="border border-slate-200 rounded-xl p-3">${svgControlChart(imr.mrs, imr.uclMR, imr.clMR, imr.lclMR, 'Moving Range (MR)', 2)}</div>
+            </div>` : '<p class="text-xs text-slate-500">Enter at least 2 numbers.</p>'}`;
+      }
+
+      if (appState.labTool === 'xbarr') {
+        const res = calcXbarR(labData.xbarr.rowsStr);
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-sm font-extrabold">Xbar-R Subgroup Control Charts</h3>
+              <p class="text-xs text-slate-500">One subgroup per line (n = 2 to 10). Uses exact SPC constants (A2, D3, D4).</p></div>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="font-bold text-slate-600">CSV Group Size n:</span>
+              <select onchange="labData.xbarr.subgroupSize=Number(this.value)" class="px-2 py-1 border border-slate-200 rounded-lg bg-white font-bold">
+                ${[2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${labData.xbarr.subgroupSize === n ? 'selected' : ''}>${n}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <textarea rows="5" onchange="labData.xbarr.rowsStr=this.value;renderApp()" class="w-full p-2.5 text-xs font-mono border border-slate-200 rounded-xl focus-accent">${escapeHtml(labData.xbarr.rowsStr)}</textarea>
+          ${res ? `
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+              <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">Subgroups (n=${res.n})</div><div class="font-extrabold">${res.subgroups.length}</div></div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">X-Double-Bar</div><div class="font-extrabold text-accent">${res.xDoubleBar.toFixed(3)}</div></div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">R-Bar</div><div class="font-extrabold">${res.rBar.toFixed(3)}</div></div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">OOC Alerts</div><div class="font-extrabold ${res.oocX.length + res.oocR.length ? 'text-rose-600' : 'text-emerald-600'}">${res.oocX.length} Xbar / ${res.oocR.length} R</div></div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="border border-slate-200 rounded-xl p-3">${svgControlChart(res.xbars, res.uclX, res.xDoubleBar, res.lclX, `X-bar Chart (A2=${res.c.A2})`, 1)}</div>
+              <div class="border border-slate-200 rounded-xl p-3">${svgControlChart(res.ranges, res.uclR, res.rBar, res.lclR, `Range (R) Chart (D4=${res.c.D4})`, 1)}</div>
+            </div>` : ''}`;
+      }
+
+      if (appState.labTool === 'pu') {
+        const res = calcPU(labData.pu.rows, labData.pu.type);
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-sm font-extrabold">Attribute Control Charts (p-Chart &amp; u-Chart)</h3>
+              <p class="text-xs text-slate-500">Supports variable sample sizes with stepped UCL/LCL control limits.</p></div>
+            <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+              <button onclick="labData.pu.type='p';renderApp()" class="px-3 py-1 rounded-lg text-xs font-bold ${labData.pu.type === 'p' ? 'bg-accent text-white' : 'text-slate-600'}">p-Chart (% Defective)</button>
+              <button onclick="labData.pu.type='u';renderApp()" class="px-3 py-1 rounded-lg text-xs font-bold ${labData.pu.type === 'u' ? 'bg-accent text-white' : 'text-slate-600'}">u-Chart (Defects/Unit)</button>
+            </div>
+          </div>
+          ${res ? `<div class="border border-slate-200 rounded-xl p-3">${svgPUChart(res)}</div>` : ''}
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="p-2">Subgroup</th><th class="p-2">Defects</th><th class="p-2">Sample Size (n)</th><th class="p-2">Rate</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${labData.pu.rows.map((r, i) => `<tr>
+                  <td class="p-1.5 font-bold">#${i + 1}</td>
+                  <td class="p-1.5"><input type="number" min="0" value="${r.defects}" onchange="labData.pu.rows[${i}].defects=Number(this.value);renderApp()" class="w-20 px-2 py-1 border border-slate-200 rounded-lg"/></td>
+                  <td class="p-1.5"><input type="number" min="1" value="${r.n}" onchange="labData.pu.rows[${i}].n=Number(this.value);renderApp()" class="w-20 px-2 py-1 border border-slate-200 rounded-lg"/></td>
+                  <td class="p-1.5 font-bold">${(r.defects / Math.max(1, r.n)).toFixed(3)}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          <button onclick="labData.pu.rows.push({id:Date.now(),defects:4,n:100});renderApp()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">+ Add Subgroup Row</button>`;
+      }
+
+      if (appState.labTool === 'regression') {
+        const reg = calcRegression(labData.regression.pairsStr);
+        return `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="block text-[11px] font-bold text-slate-600 mb-1">X Variable Label</label>
+              <input value="${escapeHtml(labData.regression.xLabel)}" onchange="labData.regression.xLabel=this.value;renderApp()" class="w-full p-2 text-xs border border-slate-200 rounded-xl"/></div>
+            <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Y Variable Label</label>
+              <input value="${escapeHtml(labData.regression.yLabel)}" onchange="labData.regression.yLabel=this.value;renderApp()" class="w-full p-2 text-xs border border-slate-200 rounded-xl"/></div>
+          </div>
+          <div><label class="block text-[11px] font-bold text-slate-600 mb-1">X, Y Pairs (one pair per line, or import 2 columns from CSV/Excel)</label>
+            <textarea rows="4" onchange="labData.regression.pairsStr=this.value;renderApp()" class="w-full p-2.5 text-xs font-mono border border-slate-200 rounded-xl focus-accent">${escapeHtml(labData.regression.pairsStr)}</textarea></div>
+          ${reg ? `
+            <div class="bg-accent-soft/60 rounded-xl p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+              <span class="font-extrabold text-accent-dark">Equation: Y = ${reg.b0.toFixed(2)} ${reg.b1 >= 0 ? '+' : '-'} ${Math.abs(reg.b1).toFixed(3)}·X</span>
+              <span class="px-2.5 py-0.5 rounded-full font-bold ${reg.pApprox < 0.05 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                ${reg.pApprox < 0.05 ? 'Statistically Significant (p < 0.05)' : 'Not Significant (p >= 0.05)'}
+              </span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+              <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">Correlation (r)</div><div class="font-extrabold">${reg.r.toFixed(3)}</div></div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">R-Squared (R²)</div><div class="font-extrabold text-accent">${(reg.r2 * 100).toFixed(1)}%</div></div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">Adj. R²</div><div class="font-extrabold">${(reg.adjR2 * 100).toFixed(1)}%</div></div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">t-Stat</div><div class="font-extrabold">${reg.tStat.toFixed(2)}</div></div>
+            </div>
+            <div class="border border-slate-200 rounded-xl p-3">${svgScatterRegression(reg, labData.regression.xLabel, labData.regression.yLabel)}</div>` : ''}`;
+      }
+
+      if (appState.labTool === 'gagerr') {
+        const res = calcGageRR(labData.gagerr.op1, labData.gagerr.op2);
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-sm font-extrabold">Gage R&amp;R (MSA — Xbar &amp; R Method)</h3>
+              <p class="text-xs text-slate-500">2 Operators × 5 Parts × 2 Trials. Edit any cell to recalculate live.</p></div>
+            <span class="px-3 py-1 rounded-full text-xs font-extrabold ${res.badge}">AIAG Verdict: ${res.verdict}</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+            <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">%Study Var (%GRR)</div><div class="text-base font-extrabold text-accent">${res.pctGRR.toFixed(1)}%</div></div>
+            <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">Repeatability (EV)</div><div class="font-extrabold">${res.ev.toFixed(3)} (${res.pctEV.toFixed(1)}%)</div></div>
+            <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">Reproducibility (AV)</div><div class="font-extrabold">${res.av.toFixed(3)} (${res.pctAV.toFixed(1)}%)</div></div>
+            <div class="bg-slate-50 p-2.5 rounded-xl border"><div class="text-[10px] text-slate-400 font-bold">ndc (Target ≥ 5)</div><div class="text-base font-extrabold">${res.ndc}</div></div>
+          </div>
+          <!-- Variance Contribution Bars -->
+          <div class="space-y-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+            ${[['Repeatability (EV)', res.pctEV, 'bg-indigo-500'], ['Reproducibility (AV)', res.pctAV, 'bg-violet-500'], ['Total Gage R&R', res.pctGRR, res.pctGRR > 30 ? 'bg-rose-500' : 'bg-amber-500'], ['Part-to-Part (PV)', res.pctPV, 'bg-emerald-500']].map(([lbl, pct, col]) => `
+              <div><div class="flex justify-between font-bold mb-0.5"><span>${lbl}</span><span>${pct.toFixed(1)}%</span></div>
+              <div class="w-full h-2 bg-white rounded-full overflow-hidden"><div class="h-full ${col}" style="width:${Math.min(100, pct)}%"></div></div></div>`).join('')}
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-xs text-center">
+              <thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="p-2">Part</th><th class="p-2">Op 1 Trial 1</th><th class="p-2">Op 1 Trial 2</th><th class="p-2">Op 2 Trial 1</th><th class="p-2">Op 2 Trial 2</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${[0,1,2,3,4].map(i => `<tr>
+                  <td class="p-1.5 font-bold">Part ${i + 1}</td>
+                  <td class="p-1"><input type="number" step="0.1" value="${labData.gagerr.op1[i][0]}" onchange="labData.gagerr.op1[${i}][0]=Number(this.value);renderApp()" class="w-16 p-1 border rounded text-center"/></td>
+                  <td class="p-1"><input type="number" step="0.1" value="${labData.gagerr.op1[i][1]}" onchange="labData.gagerr.op1[${i}][1]=Number(this.value);renderApp()" class="w-16 p-1 border rounded text-center"/></td>
+                  <td class="p-1"><input type="number" step="0.1" value="${labData.gagerr.op2[i][0]}" onchange="labData.gagerr.op2[${i}][0]=Number(this.value);renderApp()" class="w-16 p-1 border rounded text-center"/></td>
+                  <td class="p-1"><input type="number" step="0.1" value="${labData.gagerr.op2[i][1]}" onchange="labData.gagerr.op2[${i}][1]=Number(this.value);renderApp()" class="w-16 p-1 border rounded text-center"/></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      if (appState.labTool === 'hypo') {
+        const h = labData.hypo;
+        const g1 = parseNums(h.g1Str), g2 = parseNums(h.g2Str), g3 = parseNums(h.g3Str);
+        const tt = calcWelchT(g1, g2), an = calcANOVA([g1, g2, g3]);
+        return `
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div><label class="font-bold block mb-1">${escapeHtml(h.g1Name)}</label><textarea rows="2" onchange="labData.hypo.g1Str=this.value;renderApp()" class="w-full p-2 font-mono border rounded-xl">${escapeHtml(h.g1Str)}</textarea></div>
+            <div><label class="font-bold block mb-1">${escapeHtml(h.g2Name)}</label><textarea rows="2" onchange="labData.hypo.g2Str=this.value;renderApp()" class="w-full p-2 font-mono border rounded-xl">${escapeHtml(h.g2Str)}</textarea></div>
+            <div><label class="font-bold block mb-1">${escapeHtml(h.g3Name)}</label><textarea rows="2" onchange="labData.hypo.g3Str=this.value;renderApp()" class="w-full p-2 font-mono border rounded-xl">${escapeHtml(h.g3Str)}</textarea></div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
+            ${tt ? `<div class="bg-slate-50 rounded-xl border p-3.5 space-y-1">
+              <div class="font-extrabold text-slate-800">2-Sample Welch's t-Test (Group 1 vs Group 2)</div>
+              <div>t-Stat: <strong>${tt.t.toFixed(3)}</strong> · df: <strong>${tt.df.toFixed(1)}</strong> · p ≈ <strong>${tt.pApprox.toFixed(4)}</strong></div>
+              <div class="font-bold ${tt.sig ? 'text-emerald-700' : 'text-amber-700'}">${tt.sig ? '✅ Significant difference between means (p < 0.05)' : '⚠️ No statistically significant difference'}</div>
+            </div>` : ''}
+            ${an ? `<div class="bg-slate-50 rounded-xl border p-3.5 space-y-1">
+              <div class="font-extrabold text-slate-800">One-Way ANOVA (All 3 Groups)</div>
+              <div>F-Stat: <strong>${an.fStat.toFixed(2)}</strong> · SSB: <strong>${an.ssb.toFixed(1)}</strong> · SSW: <strong>${an.ssw.toFixed(1)}</strong></div>
+              <div class="font-bold ${an.sig ? 'text-emerald-700' : 'text-amber-700'}">${an.sig ? '✅ At least one group mean differs significantly' : '⚠️ Group means appear statistically similar'}</div>
+            </div>` : ''}
+          </div>
+          <div class="border border-slate-200 rounded-xl p-3">${svgGroupCompare([{ name: h.g1Name, vals: g1 }, { name: h.g2Name, vals: g2 }, { name: h.g3Name, vals: g3 }])}</div>`;
+      }
+
+      // DPMO & Takt Time
+      const dm = labData.dpmo;
+      const res = calcDPMO(dm.units, dm.opps, dm.defects);
+      const takt = (Number(dm.availTime) || 0) / Math.max(1, Number(dm.demand) || 1);
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-slate-50 rounded-xl border p-4 space-y-3">
+            <h4 class="text-xs font-extrabold uppercase text-accent-dark">Six Sigma DPMO &amp; Sigma Calculator</h4>
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <div><label class="block text-[10px] font-bold mb-1">Units</label><input type="number" value="${dm.units}" onchange="labData.dpmo.units=Number(this.value);renderApp()" class="w-full p-2 bg-white border rounded-lg"/></div>
+              <div><label class="block text-[10px] font-bold mb-1">Opps/Unit</label><input type="number" value="${dm.opps}" onchange="labData.dpmo.opps=Number(this.value);renderApp()" class="w-full p-2 bg-white border rounded-lg"/></div>
+              <div><label class="block text-[10px] font-bold mb-1">Defects</label><input type="number" value="${dm.defects}" onchange="labData.dpmo.defects=Number(this.value);renderApp()" class="w-full p-2 bg-white border rounded-lg"/></div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center bg-white p-3 rounded-xl border">
+              <div><div class="text-[10px] text-slate-400 font-bold">DPMO</div><div class="text-base font-extrabold">${res.dpmo.toLocaleString()}</div></div>
+              <div><div class="text-[10px] text-slate-400 font-bold">Yield</div><div class="text-base font-extrabold text-accent">${res.yieldPct.toFixed(2)}%</div></div>
+              <div><div class="text-[10px] text-slate-400 font-bold">Sigma</div><div class="text-base font-extrabold">${res.sigma.toFixed(2)}σ</div></div>
+            </div>
+          </div>
+          <div class="bg-slate-50 rounded-xl border p-4 space-y-3">
+            <h4 class="text-xs font-extrabold uppercase text-accent-dark">Lean Takt Time Calculator</h4>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div><label class="block text-[10px] font-bold mb-1">Available Time (mins)</label><input type="number" value="${dm.availTime}" onchange="labData.dpmo.availTime=Number(this.value);renderApp()" class="w-full p-2 bg-white border rounded-lg"/></div>
+              <div><label class="block text-[10px] font-bold mb-1">Customer Demand (units)</label><input type="number" value="${dm.demand}" onchange="labData.dpmo.demand=Number(this.value);renderApp()" class="w-full p-2 bg-white border rounded-lg"/></div>
+            </div>
+            <div class="bg-white p-3 rounded-xl border text-center">
+              <div class="text-[10px] text-slate-400 font-bold">Required Takt Time</div>
+              <div class="text-xl font-extrabold text-accent">${takt.toFixed(2)} mins / unit</div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    /* =========================================================================
+       8. 61-TOOL MASTER STUDY GUIDE VIEW
+       ========================================================================= */
+    function renderMasterGuide() {
+      const studiedPct = Math.round((appState.studiedIds.length / TOOLS_61.length) * 100);
+      const filtered = TOOLS_61.filter(t => {
+        if (appState.guideFilter === 'Core 15' && !t.core15) return false;
+        if (appState.guideFilter !== 'All' && appState.guideFilter !== 'Core 15' && t.phase !== appState.guideFilter) return false;
+        if (appState.guideSearch) {
+          const hay = `${t.name} ${t.desc} ${t.phase} ${t.example}`.toLowerCase();
+          if (!hay.includes(appState.guideSearch.toLowerCase())) return false;
+        }
+        return true;
+      });
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">📚 61-Tool Lean Six Sigma Master Study Guide</h2>
+              <p class="text-xs text-slate-500">Complete study book with plain-English explanations, formulas, flowchart symbols &amp; AI Co-Pilot tips.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="appState.showSymbols=!appState.showSymbols;renderApp()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold ${appState.showSymbols ? 'bg-accent text-white' : 'bg-slate-50 text-slate-700'}">🔷 Symbols</button>
+              <button onclick="appState.showFormulas=!appState.showFormulas;renderApp()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold ${appState.showFormulas ? 'bg-accent text-white' : 'bg-slate-50 text-slate-700'}">📐 Formulas</button>
+            </div>
+          </div>
+          <!-- Progress Bar -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px] font-bold text-slate-600"><span>Study Progress: ${appState.studiedIds.length} / ${TOOLS_61.length} Tools</span><span class="text-accent">${studiedPct}%</span></div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-accent rounded-full transition-all" style="width:${studiedPct}%"></div></div>
+          </div>
+          ${appState.showSymbols ? `
+            <div class="bg-slate-50 rounded-xl border border-slate-200 p-3 grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-[11px]">
+              <div class="bg-white p-2 rounded-lg border"><div class="text-lg">⬭</div><strong>Oval</strong><div class="text-slate-500">Start / End</div></div>
+              <div class="bg-white p-2 rounded-lg border"><div class="text-lg">▭</div><strong>Rectangle</strong><div class="text-slate-500">Process Step</div></div>
+              <div class="bg-white p-2 rounded-lg border"><div class="text-lg">◇</div><strong>Diamond</strong><div class="text-slate-500">Decision (Y/N)</div></div>
+              <div class="bg-white p-2 rounded-lg border"><div class="text-lg">▱</div><strong>Parallelogram</strong><div class="text-slate-500">Data / Input</div></div>
+              <div class="bg-white p-2 rounded-lg border"><div class="text-lg">D</div><strong>D-Shape</strong><div class="text-slate-500">Delay / Wait</div></div>
+            </div>` : ''}
+          ${appState.showFormulas ? `
+            <div class="bg-slate-50 rounded-xl border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+              <div class="bg-white p-2 rounded-lg border"><strong>DPMO</strong> = (D / (U × O)) × 10⁶</div>
+              <div class="bg-white p-2 rounded-lg border"><strong>Cp</strong> = (USL - LSL) / 6σ</div>
+              <div class="bg-white p-2 rounded-lg border"><strong>Cpk</strong> = min((USL-μ)/3σ, (μ-LSL)/3σ)</div>
+              <div class="bg-white p-2 rounded-lg border"><strong>RPN</strong> = Sev × Occ × Det</div>
+              <div class="bg-white p-2 rounded-lg border"><strong>Takt</strong> = Avail Time / Demand</div>
+              <div class="bg-white p-2 rounded-lg border"><strong>%GRR</strong> = (√(EV²+AV²) / TV) × 100</div>
+            </div>` : ''}
+          <!-- Search & Filter Pills -->
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" value="${escapeHtml(appState.guideSearch)}" oninput="appState.guideSearch=this.value;renderApp()" placeholder="Search all 61 tools..."
+              class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus-accent" />
+            <div class="flex gap-1 overflow-x-auto no-scrollbar">
+              ${['All', 'Core 15', 'Define & Measure', 'Analyze', 'Improve', 'Control', 'Lean'].map(f => `
+                <button onclick="appState.guideFilter='${f}';renderApp()" class="px-3 py-1.5 rounded-lg text-[11px] font-bold shrink-0 ${
+                  appState.guideFilter === f ? 'bg-accent text-white' : 'bg-slate-100 text-slate-600'
+                }">${f}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${filtered.map(t => {
+            const studied = appState.studiedIds.includes(t.id);
+            return `
+              <div class="bg-white rounded-2xl border p-4 flex flex-col justify-between gap-2.5 ${studied ? 'border-emerald-300 bg-emerald-50/20' : 'border-slate-200'}">
+                <div class="space-y-1.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2"><span class="text-lg">${t.icon}</span><h3 class="text-sm font-extrabold text-slate-900">${t.name}</h3></div>
+                    ${t.core15 ? '<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0">Core 15</span>' : ''}
+                  </div>
+                  <div class="text-[10px] font-bold text-accent uppercase">${t.phase}</div>
+                  <p class="text-xs text-slate-600 leading-relaxed">${t.desc}</p>
+                  <div class="text-[11px] text-slate-500"><strong>When:</strong> ${t.when}</div>
+                  <div class="text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-slate-700">${t.formula}</div>
+                  <div class="text-[11px] text-slate-600"><strong>Example:</strong> ${t.example}</div>
+                  <div class="text-[11px] bg-accent-soft/60 text-accent-dark rounded-lg px-2 py-1"><strong>🤖 AI Tip:</strong> ${t.aiTip}</div>
+                </div>
+                <button onclick="toggleStudied(${t.id})" class="w-full py-1.5 rounded-xl text-xs font-bold border transition ${
+                  studied ? 'bg-emerald-600 text-white border-transparent' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                }">${studied ? '✓ Studied' : 'Mark as Studied'}</button>
+              </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    /* =========================================================================
+       9. INTERACTION HANDLERS, MODALS & EXPORT
+       ========================================================================= */
+    function renderApp() {
+      document.body.setAttribute('data-mode', appState.mode);
+      renderNavigation();
+      const main = document.getElementById('app-main');
+      if (appState.tab === 'projects') main.innerHTML = renderProjectsView();
+      else if (appState.tab === 'workspace') main.innerHTML = renderWorkspaceView();
+      else if (appState.tab === 'lab') main.innerHTML = renderSigmaStatLab();
+      else main.innerHTML = renderMasterGuide();
+    }
+
+    function switchMode(m) {
+      appState.mode = m;
+      const first = appState.projects.find(p => p.mode === m);
+      if (first) appState.activeProjectId = first.id;
+      saveState(); renderApp();
+    }
+    function switchTab(t) { appState.tab = t; saveState(); renderApp(); }
+    function openProject(id) { appState.activeProjectId = id; appState.tab = 'workspace'; saveState(); renderApp(); }
+    function setPhase(idx) { const p = getActiveProject(); if (p) { p.currentPhase = idx; saveState(); renderApp(); } }
+    function updateProjField(k, v) { const p = getActiveProject(); if (p) { p[k] = v; saveState(); } }
+    function updateProjNested(sec, k, v) { const p = getActiveProject(); if (p) { p[sec][k] = v; saveState(); } }
+    function updateSIPOC(k, v) { const p = getActiveProject(); if (p) { p.define.sipoc[k] = v; saveState(); } }
+    function updateFishbone(k, v) { const p = getActiveProject(); if (p) { p.analyze.fishbone[k] = v; saveState(); } }
+    function addParetoItem() { const p = getActiveProject(); if (p) { p.analyze.pareto.push({ name: 'New Cause', count: 10 }); saveState(); renderApp(); } }
+    function addWhy() { const p = getActiveProject(); if (p) { p.analyze.whys.push(''); saveState(); renderApp(); } }
+    function updateWhy(i, v) { const p = getActiveProject(); if (p) { p.analyze.whys[i] = v; saveState(); } }
+    function addFmeaRow() { const p = getActiveProject(); if (p) { p.improve.fmea.push({ id: 'f'+Date.now(), mode: 'New Risk', effect: 'Delay', sev: 5, occ: 5, det: 5 }); saveState(); renderApp(); } }
+    function updateFmea(i, k, v) { const p = getActiveProject(); if (p) { p.improve.fmea[i][k] = v; saveState(); renderApp(); } }
+    function toggleWorkAction(i) { const p = getActiveProject(); if (p) { p.improve.actions[i].done = !p.improve.actions[i].done; saveState(); renderApp(); } }
+    function addWorkAction(e) {
+      e.preventDefault();
+      const p = getActiveProject(), txt = document.getElementById('wa-text').value.trim();
+      if (p && txt) { p.improve.actions.push({ id: 'a'+Date.now(), text: txt, owner: 'Owner', due: 'Upcoming', done: false }); saveState(); renderApp(); }
+    }
+    function togglePersonalDay(i) { const p = getActiveProject(); if (p) { p.measure.weekLog[i] = !p.measure.weekLog[i]; saveState(); renderApp(); } }
+    function toggleIfThen(i) { const p = getActiveProject(); if (p) { p.improve.ifThen[i].done = !p.improve.ifThen[i].done; saveState(); renderApp(); } }
+    function addIfThen(e) {
+      e.preventDefault();
+      const p = getActiveProject(), tr = document.getElementById('it-trig').value.trim(), ac = document.getElementById('it-act').value.trim();
+      if (p && tr && ac) { p.improve.ifThen.push({ id: 'it'+Date.now(), trigger: tr, action: ac, done: false }); saveState(); renderApp(); }
+    }
+    function toggleStudied(id) {
+      const idx = appState.studiedIds.indexOf(id);
+      if (idx >= 0) appState.studiedIds.splice(idx, 1); else appState.studiedIds.push(id);
+      saveState(); renderApp();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function openTourModal() { document.getElementById('modal-tour').classList.remove('hidden'); }
+    function openNewProjectModal() {
+      const r = document.querySelector(`input[name="np-mode"][value="${appState.mode}"]`);
+      if (r) r.checked = true;
+      document.getElementById('modal-new-project').classList.remove('hidden');
+    }
+
+    function handleCreateProject(e) {
+      e.preventDefault();
+      const mode = document.querySelector('input[name="np-mode"]:checked').value;
+      const title = document.getElementById('np-title').value.trim();
+      const status = document.getElementById('np-status').value;
+      const tags = document.getElementById('np-tags').value.split(',').map(s => s.trim()).filter(Boolean);
+      const problem = document.getElementById('np-problem').value.trim();
+      const np = {
+        id: 'p-' + Date.now(), mode, title, status, tags: tags.length ? tags : [mode], currentPhase: 0,
+        define: { problem, goal: '', scope: '', stakeholders: '', sipoc: { s: '', i: '', p: '', o: '', c: '' } },
+        measure: mode === 'work'
+          ? { metricName: 'Primary KPI', lsl: 0, usl: 100, units: 100, opps: 1, defects: 5, dataStr: '20, 22, 21, 24, 23' }
+          : { targetDays: 20, missedDays: 4, weekLog: [false,false,false,false,false,false,false] },
+        analyze: { pareto: [{ name: 'Top Cause', count: 10 }], fishbone: {}, whys: [''] },
+        improve: { fmea: [], actions: [], ifThen: [] },
+        control: { plan: [], guardrail: '' }
+      };
+      appState.projects.unshift(np);
+      appState.mode = mode; appState.activeProjectId = np.id; appState.tab = 'workspace';
+      saveState(); e.target.reset(); closeModal('modal-new-project'); renderApp();
+      showToast('Project created!');
+    }
+
+    let confirmCb = null;
+    function showConfirm(title, msg, cb) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      confirmCb = cb;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+    document.getElementById('confirm-yes').addEventListener('click', () => {
+      if (confirmCb) confirmCb();
+      closeModal('modal-confirm');
+    });
+    function confirmDelete(id) {
+      showConfirm('Delete Project?', 'Remove this project from browser storage?', () => {
+        appState.projects = appState.projects.filter(p => p.id !== id);
+        const next = appState.projects.find(p => p.mode === appState.mode);
+        appState.activeProjectId = next ? next.id : null;
+        saveState(); renderApp();
+      });
+    }
+    function confirmReset() {
+      showConfirm('Reset Sample Data?', 'Restore all default walkthrough projects?', () => {
+        appState.projects = getSeedProjects();
+        appState.activeProjectId = appState.projects.find(p => p.mode === appState.mode).id;
+        saveState(); renderApp(); showToast('Sample projects restored.');
+      });
+    }
+
+    function openSummaryModal() {
+      const p = getActiveProject(); if (!p) return;
+      document.getElementById('print-area').innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 text-xs">
+          <div class="border-b pb-3"><div class="text-[10px] font-extrabold uppercase text-accent">SixSigma.ai Executive Summary</div>
+            <h2 class="text-lg font-extrabold text-slate-900">${escapeHtml(p.title)}</h2>
+            <div class="text-slate-500">Status: ${p.status} · Track: ${p.mode.toUpperCase()}</div></div>
+          <div><strong>1. Define:</strong> ${escapeHtml(p.define.problem || '-')} | <em>Goal:</em> ${escapeHtml(p.define.goal || '-')}</div>
+          <div><strong>2. Measure:</strong> ${p.mode === 'work' ? `${escapeHtml(p.measure.metricName)} (LSL: ${p.measure.lsl}, USL: ${p.measure.usl})` : `Target ${p.measure.targetDays} days, Missed ${p.measure.missedDays} days`}</div>
+          <div><strong>3. Analyze (5 Whys):</strong> ${(p.analyze.whys || []).filter(Boolean).join(' → ') || '-'}</div>
+          <div><strong>4. Improve:</strong> ${p.mode === 'work' ? (p.improve.actions || []).map(a => `${a.done ? '✅' : '⬜'} ${escapeHtml(a.text)}`).join(' · ') : (p.improve.ifThen || []).map(it => `IF ${escapeHtml(it.trigger)} THEN ${escapeHtml(it.action)}`).join(' · ')}</div>
+          <div><strong>5. Control:</strong> ${escapeHtml(p.control.guardrail || '-')}</div>
+        </div>`;
+      document.getElementById('modal-summary').classList.remove('hidden');
+    }
+
+    function copySummaryText() {
+      const p = getActiveProject(); if (!p) return;
+      const txt = `SixSigma.ai Summary — ${p.title}\n1. Define: ${p.define.problem}\nGoal: ${p.define.goal}\n3. Analyze: ${(p.analyze.whys || []).join(' -> ')}\n5. Control: ${p.control.guardrail}`;
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast('Summary copied to clipboard!'); } catch (e) { showToast('Copy failed'); }
+      document.body.removeChild(ta);
+    }
+
+    // Boot
+    loadState();
+    renderApp();
+  </script>
+</body>
+</html>
